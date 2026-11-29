@@ -99,6 +99,12 @@ REGIONS = [
     ('jeonnam', '광주·전남', ['광주', '전라남도']),
 ]
 
+# 독도(경상북도 울릉군): 경계 자료가 너무 작아 빠지므로 동도·서도를 직접 넣음(지도에서 보이게 조금 크게)
+import math as _m
+DOKDO = [(131.8697, 37.2412), (131.8644, 37.2421)]  # 동도, 서도
+def _islet(lon, lat, r=0.004, n=10):
+    return [[round(lon + r * _m.cos(2 * _m.pi * k / n) / _m.cos(_m.radians(lat)), 4), round(lat + r * _m.sin(2 * _m.pi * k / n), 4)] for k in range(n + 1)]
+
 # 지도 위 지역 이름 위치(겹치는 곳만 손으로)
 LABEL_FIX = {'gyeongnam': [128.1, 35.3], 'busan': [129.2, 35.55]}
 
@@ -394,6 +400,7 @@ def main():
             if len(ring) < 8: continue
             land.append([[round(q[0], 3), round(q[1], 3)] for q in ring[::2]])
 
+    for lon, lat in DOKDO: land.append(_islet(lon, lat))  # 독도
     for f in adm:  # 북한 도 경계
         for p in polys(f['geometry']):
             ring = p[0]
@@ -433,6 +440,7 @@ def main():
             polys_ = list(g.geoms) if g.geom_type == 'MultiPolygon' else [g]
             polys_ = [q for q in polys_ if q.area > 0.0005]
             r['shape'] = [[[round(x, 3), round(y, 3)] for x, y in q.exterior.coords] for q in polys_]
+            if r['id'] == 'gyeongbuk_e': r['shape'] += [_islet(lon, lat) for lon, lat in DOKDO]  # 독도는 울릉군(경북 동해안)
             big = max(polys_, key=lambda q: q.area)
             pt = big.representative_point()
             r['label'] = LABEL_FIX.get(r['id']) or [round(pt.x, 3), round(pt.y, 3)]
@@ -444,7 +452,8 @@ def main():
         ss = [s for s in stations if s['region'] == r['id']]
         print(f"  {r['name']}: 역 {len(ss)}, 하루 승차 {sum(s['on'] for s in ss):,}", file=sys.stderr)
 
-    data = {'stations': stations, 'lines': lines_out, 'regions': regions, 'land': land,
+    marks = [{'name': '울릉도', 'lon': 130.9050, 'lat': 37.4850, 'region': 'gyeongbuk_e'}, {'name': '독도', 'lon': 131.8671, 'lat': 37.2417, 'region': 'gyeongbuk_e'}]  # 지도에 늘 이름을 보여 줄 섬
+    data = {'stations': stations, 'lines': lines_out, 'regions': regions, 'land': land, 'marks': marks,
             'source': '한국철도공사 역별 승하차 현황(2025), KTX 역별 승하차(2023), 선로 © OpenStreetMap 기여자(ODbL), 북한 도 경계 geoBoundaries(WFP·OCHA ROAP, CC BY 3.0 IGO), 북한 승차는 인구로 추정, 일본 역별 승하차 국토교통성 국토수치정보(S12-24)·노선 N02-24, 일본 도 경계 geoBoundaries(OSM, ODbL), 중국 성 경계 geoBoundaries(Public Domain), 중국 승차는 도시 인구로 추정·노선은 직선'}
     with open(OUT, 'w', encoding='utf-8') as f:
         f.write('window.GAME_DATA = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')

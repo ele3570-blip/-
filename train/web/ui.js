@@ -289,6 +289,16 @@ function draw() {
     }
     ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
+  // 늘 보이는 섬(독도): 작게 축소해도 점과 이름이 보이게
+  for (const m of S.D.marks || []) {
+    const [kx, ky] = S.toKm(m.lon, m.lat), X = sx(kx), Y = sy(ky);
+    if (X < -40 || Y < -20 || X > W + 40 || Y > H + 20) continue;
+    ctx.fillStyle = G.unlocked.has(m.region) ? (REGION_INK[m.region] || '#374151') : '#6b7280';
+    ctx.beginPath(); ctx.arc(X, Y, Math.max(2.5, Math.min(6, cam.z * 0.4)), 0, Math.PI * 2); ctx.fill();
+    ctx.font = '700 12px "Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(m.name, X + 8, Y); ctx.fillText(m.name, X + 8, Y);
+    ctx.textBaseline = 'alphabetic';
+  }
   // 선로
   const load = S.edgeLoad;
   for (const e of edges) {
@@ -1595,7 +1605,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.55'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.56'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
