@@ -451,7 +451,6 @@ function stationHtml(s) {
   if (open && !S.stOwned(s)) h += `<div style="margin-top:6px"><button class="primary" data-buyst="${s.id}" ${G.money < S.stationPrice(s) ? 'disabled' : ''}>🏷 역 사기 ${won(S.stationPrice(s))}</button> <span class="muted">사야 열차를 세울 수 있습니다</span></div>`;
   if (open) {
     h += `<div style="margin-top:6px">🧍 기다리는 승객 <b>${fmt(q.length)}</b>명 · 지나는 노선 ${rs.length}개${T ? ` · 이어진 수요 ${Math.round(T.served * 100)}%` : ''}</div>`;
-    h += boardHtml(s);
     h += devHtml(s);
     if (q.length) {
       const cnt = new Map(); for (const p of q) cnt.set(p.dest, (cnt.get(p.dest) || 0) + 1);
@@ -595,7 +594,7 @@ function diagHtml(r) {
   if (x.rec != null) {
     const d = x.rec - x.n, K = CFG.kinds[r.kind];
     const free = G.depot.filter(t => t.kind === r.kind && !S.canDispatch(t, r)).length, buyN = Math.max(0, d - free);
-    rec = `<div style="margin-top:4px">🚆 추천 열차 수 <b>약 ${x.rec}대</b> <span class="muted">(지난 ${x.recDays || 1}일 중 가장 많이 필요했던 날의 ${x.peakBand || ''} 시간대 기준 · ${x.recNext ? `다음 갱신 ${(d => `${d.m}/${d.d}(월)`)(S.dateOf(x.recNext))} · ` : ''}지금 ${x.n}대${x.capped ? ` · 선로 용량 한계 ${x.nMax}대` : ''})</span></div>`;
+    rec = `<div style="margin-top:4px">🚆 추천 열차 수 <b>약 ${x.rec}대</b> <span class="muted">(지난 ${x.recDays || 1}일 중 가장 많이 필요했던 날 기준 · ${x.recNext ? `다음 갱신 ${(d => `${d.m}/${d.d}(월)`)(S.dateOf(x.recNext))} · ` : ''}지금 ${x.n}대${x.capped ? ` · 선로 용량 한계 ${x.nMax}대` : ''})</span></div>`;
     if (d > 0) btn = `<button class="primary" data-setn="${r.no}:${x.rec}" style="margin-top:6px" ${buyN && G.money < buyN * K.price ? 'disabled' : ''}>＋ 추천대로 ${d}대 더 넣기${buyN ? ` (${buyN}대 구입 ${won(buyN * K.price)})` : ''}</button>`;
     else if (d < 0) btn = `<button data-setn="${r.no}:${x.rec}" style="margin-top:6px">－ 추천대로 ${-d}대 빼기 (차량기지로)</button>`;
   }
@@ -635,7 +634,6 @@ function routeHtml(r) {
     <div>오늘 승객 <b>${fmt(r.paxToday || 0)}</b>명 · 수입 ${won(r.revToday || 0)} · 운행비 ${won(r.costToday || 0)} · <span class="${profit >= 0 ? 'pos' : 'neg'}">${won(profit)}</span></div>
     <div>기다리는 승객 ${fmt(waiting)}명${r.leftToday ? ` · <span class="neg">만석으로 못 탄 승객 ${fmt(r.leftToday)}명</span>` : ''}</div>`;
   if (!S.routeOpen(r)) h += `<div class="neg">열리지 않은 지역을 지나 운행할 수 없습니다</div>`;
-  h += ttSummaryHtml(r);
   // 열차 추가 버튼은 등급 올리기 버튼과 같은 줄에
   const cand = G.depot.filter(t => t.kind === r.kind);
   const addBtn = cand.length ? `<button class="primary" data-add="${r.no}">＋ 열차 추가 <span style="opacity:.8">차량기지 ${cand.length}대</span></button>` : `<button class="primary" data-buyadd="${r.no}" ${G.money < K.price ? 'disabled' : ''}>＋ 열차 추가 <span style="opacity:.8">${K.levels[0].name} 사서 ${won(K.price)}</span></button>`;
@@ -1002,7 +1000,8 @@ function renderHelp() {
     · 📊 열차 등급표: 차량기지 맨 위 버튼(<button data-tiers="1" style="padding:1px 6px;font-size:12px">열기</button>)<br>
     · 🚂 완행열차: 비둘기호 → 통일호 → 무궁화호 (싸고 느림, 모든 선로)<br>
     · 🚆 일반열차: 새마을호 → 누리로 → ITX-새마을 → ITX-마음 (누리로부터 전철화 선로만)<br>
-    · 🚈 광역열차: 대경선 같은 지역 통근열차. 전철화 선로만. 광역열차만 태우는 <b>통근 승객</b>(4~70km, 출퇴근 7~9시·17~19시에 몰림)이 따로 있고, 배차가 잦을수록(10~20분) 크게 늘어납니다. 대도시 주변(대구·대전·수도권)에서 유리<br>
+    · 🚈 광역열차: 대경선 같은 지역 통근열차. 전철화 선로만. 광역열차만 태우는 <b>통근 승객</b>(4~70km)이 따로 있고, 배차가 잦을수록(10~20분) 크게 늘어납니다. 대도시 주변(대구·대전·수도권)에서 유리<br>
+    · 🕛 기차는 24시간 운행하고 시간표는 없습니다. 노선마다 가진 열차로 고른 간격으로 다니고, 승객도 하루 내내 고르게 옵니다(출퇴근 피크 없음)<br>
     · 🛤 선로는 모두 구형(일반선: 비전철·단선·100km/h, 고속선: 250km/h)으로 시작. 🔧 선로에서 전철화(Lv${CFG.gate.work.elec}) · 복선화(Lv${CFG.gate.work.dbl}) · 고속화(Lv${CFG.gate.work.speed})로 개량. 광역·KTX·ITX는 전철화가 필요하고, 단선은 시간당 ${CFG.capSingle}대까지<br>
     · 🏙️ 역세권 개발: 산 역을 누르면 역 상가(소형역부터, +10%) → 환승센터(중형 이상 환승역, Lv${CFG.dev.levels[2].gate}, +25%) → 역세권 복합개발(대형 이상 환승역, Lv${CFG.dev.levels[3].gate}, +45%). 간이역은 안 됨. 그 역 승객이 늘고 들인 돈의 ${(CFG.dev.rent * 100).toFixed(2)}%가 매일 임대 수입<br>
     · 🏢 해외 사업권: 🇨🇳 중국(Lv${CFG.license.cn.gate}, ${won(CFG.license.cn.cost)}) · 🇯🇵 일본(Lv${CFG.license.jp.gate}, ${won(CFG.license.jp.cost)}). 🗺️ 지역에서 삼. 사야 그 나라 지역을 열고 열차를 살 수 있음<br>
@@ -1013,7 +1012,6 @@ function renderHelp() {
     · 선로마다 시간당 다닐 수 있는 열차 수가 정해져 있습니다(단선 ${CFG.capSingle} · 복선 ${CFG.capDouble} · 고속선 ${CFG.capHs}). 넘치면 빨갛게 표시되고 느려집니다<br>
     · 역 모양 = 실제 하루 승차 인원(2025, 코레일): 점 간이역(200명 미만) · 동그라미 소형(200~) · 두 줄 동그라미 중형(1,000~) · 네모 대형(4,000~) · 두 줄 네모 초대형(12,000~). 게임 승객 1명 = 실제 ${Math.round(1 / CFG.demandScale)}명<br>
     · 역을 누르면 그 역 사람들이 가고 싶은 곳이 나옵니다. 아직 안 열린 지역으로 가려는 사람이 많으면 지역을 여세요<br>
-    · 🕐 시간표: 노선마다 첫차·막차와 시간대(새벽·출근·낮·퇴근·밤) 배차 간격. 기본은 열차 수에 맞춘 자동. 승객은 원하는 시각에 가까운 편을 예매하고 출발 10분 전에 옵니다. 편이 꽉 차면 매진이라 다음 편, 열차가 모자라면 결행<br>
     · 열차가 더 필요한지: 노선 카드 맨 위 판정을 보세요. 🔴 만석 = 열차 추가나 큰 등급, 🟠 배차 간격이 김 = 열차 추가, 🟡 남음 = 1대 빼도 됨, 🟢 적당<br>
     · 빠를수록(자동차보다), 자주 다닐수록 승객이 늘고, 오래 기다리면 떠납니다<br>
     · 승객은 한 번까지 갈아탑니다(예: 대경선 → 동대구 → KTX). 요금은 탄 열차마다 냅니다<br>
@@ -1609,7 +1607,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.57'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.58'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
@@ -1696,10 +1694,6 @@ function endDay() {
       ${M.commute ? `<tr><td>통근 승객 (광역열차)</td><td>${fmt(M.commute)}명</td></tr>` : ''}
       <tr><td>기다리다 떠난 승객</td><td>${fmt(M.gaveUp)}명</td></tr>
       <tr><td>만석으로 못 탄 승객</td><td class="${M.leftBehind ? 'neg' : ''}">${fmt(M.leftBehind)}명</td></tr>
-      <tr><td>정시율 (5분 이내 도착)</td><td>${M.runsDone ? Math.round(M.onTime / M.runsDone * 100) + '%' : '-'} <span class="muted">(${fmt(M.runsDone || 0)}편)</span></td></tr>
-      <tr><td>결행</td><td class="${M.cancel ? 'neg' : ''}">${fmt(M.cancel || 0)}편</td></tr>
-      <tr><td>매진으로 다음 편 예매</td><td>${fmt(M.soldOut || 0)}번</td></tr>
-      <tr><td>시간표가 안 맞아 안 탄 승객</td><td>${fmt(M.noRun || 0)}명</td></tr>
       <tr><td>수요 충족률</td><td>${M.cover.toFixed(1)}%</td></tr>
       <tr><td>평균 만족도</td><td>${M.sat == null ? '-' : M.sat.toFixed(0) + '%'}</td></tr>
       <tr><td>평판 (수요 배율)</td><td>${(M.rep * 100).toFixed(0)}% <span class="${repDiff >= 0 ? 'pos' : 'neg'}">(${repDiff >= 0 ? '+' : ''}${repDiff.toFixed(1)})</span></td></tr>
