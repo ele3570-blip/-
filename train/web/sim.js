@@ -77,6 +77,8 @@ const CFG = {
   // 선로 용량: 한 시간에 지나갈 수 있는 열차 수(양방향 합). 넘치면 그만큼 느려짐
   capSingle: 4, capDouble: 16, capHs: 24,
   // 선로 개량 비용(km당)
+  // 선로는 모두 구형으로 시작: 일반선은 비전철·단선·최고 100km/h, 고속선은 250km/h. 돈을 벌어 전철화·복선화·고속화(real = 실제 선로 사양)
+  track: { convVmax: 100, hsVmax: 250 },
   elecPerKm: 100_000, dblPerKm: 150_000, speedPerKm: 80_000, speedStep: 30, speedMax: 200, speedMaxHs: 330, speedHsMul: 2, // 고속선도 고속화(330km/h까지, 비용 2배)
   minTripKm: 8,
   // 목적지 끌림 = 하차 인원 × (e^(-거리/decay) + floor + local·e^(-거리/localKm)). local = 통근·통학 같은 가까운 이동
@@ -101,19 +103,19 @@ const CFG = {
     hourly: [0.01, 0.04, 0.12, 0.16, 0.10, 0.04, 0.035, 0.035, 0.035, 0.035, 0.04, 0.05, 0.10, 0.13, 0.06, 0.03, 0.02, 0.01, 0.005] },
   // 회사 레벨: 누적 운임 수입으로 오르고, 레벨마다 열차·지역·공사가 풀림
   levels: [
-    { need: 0,                desc: '비둘기호 · 광역전철 4량 · 대구권' },
-    { need: 200_000_000,      desc: '경북 북부 지역' },
-    { need: 500_000_000,      desc: '경북 동해안 지역 · 통일호' },
+    { need: 0,                desc: '비둘기호 · 광역전철 4량 · 대구권 · 전철화 공사' },
+    { need: 200_000_000,      desc: '경북 북부 지역 · 복선화 공사' },
+    { need: 500_000_000,      desc: '경북 동해안 지역 · 통일호 · 고속화 공사' },
     { need: 1_000_000_000,    desc: '경남 지역' },
     { need: 2_400_000_000,    desc: '부산·울산 지역' },
-    { need: 6_000_000_000,    desc: '전철화 공사 · 무궁화호 · 새마을호' },
-    { need: 12_000_000_000,   desc: '광역전철 6량 · 복선화 공사 · 충북 지역 · 누리로' },
+    { need: 6_000_000_000,    desc: '무궁화호 · 새마을호' },
+    { need: 12_000_000_000,   desc: '광역전철 6량 · 충북 지역 · 누리로' },
     { need: 20_000_000_000,   desc: '대전·충남·세종 지역' },
     { need: 40_000_000_000,   desc: 'KTX · 고속선 구간 구입 · ITX-새마을' },
     { need: 80_000_000_000,   desc: 'KTX-산천' },
     { need: 140_000_000_000,  desc: '수도권 지역 · KTX-이음' },
     { need: 240_000_000_000,  desc: '북한 개성·황해 지역(도라산–개성)' },
-    { need: 400_000_000_000,  desc: 'ITX-마음 · 고속화 공사 · 강원 지역' },
+    { need: 400_000_000_000,  desc: 'ITX-마음 · 강원 지역' },
     { need: 600_000_000_000,  desc: '북한 평양·평남 지역' },
     { need: 900_000_000_000,  desc: '광역전철 8량 · 전북 지역' },
     { need: 1_300_000_000_000, desc: '북한 평북·자강 · 강원·함남 지역' },
@@ -141,7 +143,7 @@ const CFG = {
               nk_hwanghae: 12, nk_pyongyang: 14, nk_pyongbuk: 16, nk_east: 16, nk_north: 18,
               cn_dongbei: 19, cn_huabei: 20, cn_huadong: 21, cn_huazhong: 21, cn_huanan: 22, cn_xibei: 22, cn_xinan: 22, // 중국: 국경(신의주·남양)에서 동북부터
               jp_kyushu: 23, jp_chugoku: 24, jp_shikoku: 24, jp_kansai: 25, jp_chubu: 26, jp_kanto: 26, jp_tohoku: 27, jp_hokkaido: 27 }, // 일본: 해저터널 개통 뒤 규슈부터 이어진 순서로 // 북한: 수도권(경의선 도라산)에서 개성으로
-    work: { elec: 6, dbl: 7, speed: 13 },
+    work: { elec: 1, dbl: 2, speed: 3 }, // 모든 선로가 구형으로 시작 → 처음부터 개량해 나감
     hs: 9, // 고속선은 KTX와 같이
     tunnel: 23, // 한일 해저터널 공사
   },
@@ -213,7 +215,15 @@ const distKm = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const regionName = Object.fromEntries(D.regions.map(r => [r.id, r.name]));
 
 // 선로 구간(엣지): 노선 이웃 역 사이
-const lines = D.lines.map(l => ({ ...l }));
+const lines = D.lines.map(l => {
+  const o = { ...l, real: { elec: l.elec, dbl: l.dbl, vmax: l.vmax } };
+  const c = l.country || 'kr';
+  if (c !== 'tunnel' && c !== 'border') { // 해저터널·국경 철도는 그대로
+    if (l.kind === 'hs') o.vmax = Math.min(l.vmax, CFG.track.hsVmax);
+    else { o.elec = false; o.dbl = false; o.vmax = Math.min(l.vmax, CFG.track.convVmax); }
+  }
+  return o;
+});
 const edges = [];
 const adj = stations.map(() => []);
 for (const l of lines) {
@@ -222,7 +232,7 @@ for (const l of lines) {
     const e = { id: edges.length, a: l.stations[k], b: l.stations[k + 1], km: l.km[k], line: l };
     // 화면용 모양(km 좌표, a → b). 실제 선로가 없으면 직선. len[i] = 시작점부터 i번째 점까지 길이
     const A = stations[e.a], B = stations[e.b];
-    e.P = l.geom && l.geom[k] ? l.geom[k].map(([lon, lat]) => toKm(lon, lat)) : [[A.x, A.y], [B.x, B.y]];
+    e.P = [[A.x, A.y], [B.x, B.y]]; // 지도에는 역과 역을 직선으로(거리 km는 실제 선로 길이)
     e.len = [0]; for (let i = 1; i < e.P.length; i++) e.len.push(e.len[i - 1] + Math.hypot(e.P[i][0] - e.P[i - 1][0], e.P[i][1] - e.P[i - 1][1]));
     edges.push(e); l.edges.push(e);
     adj[e.a].push(e); adj[e.b].push(e);
@@ -1434,7 +1444,7 @@ const SAVE_KEY = 'korea-rail-save-v3'; // v3: 동대구역 + 무궁화 1대로 �
 function serialize() {
   return JSON.stringify({
     kindsVer: 2, money: G.money, totalRev: G.totalRev, shownLevel: G.shownLevel, debt: G.debt, negDays: G.negDays, over: G.over, day: G.day, rep: G.rep, unlocked: [...G.unlocked], lineUp: G.lineUp, ownedSecs: [...G.ownedSecs], ownedSt: [...G.ownedSt],
-    nextRouteNo: G.nextRouteNo, nextTrainId: G.nextTrainId, history: G.history, tunnel: G.tunnel, licenses: [...G.licenses], stDev: G.stDev,
+    nextRouteNo: G.nextRouteNo, nextTrainId: G.nextTrainId, history: G.history, tunnel: G.tunnel, licenses: [...G.licenses], stDev: G.stDev, trackVer: 2,
     mon: G.mon,
     routes: G.routes.map(r => ({ no: r.no, kind: r.kind, color: r.color, stops: r.stops, name: r.name, mon: r.mon, tt: r.tt, yest: r.yest, yestB: r.yestB, yestN: r.yestN, yestRev: r.yestRev, yestCost: r.yestCost, recHist: r.recHist, recShown: r.recShown })), // 어제 기록·추천 열차 수
     trains: G.trains.map(t => ({ id: t.id, no: t.no, kind: t.kind, lvl: t.lvl, route: t.route.no, i: t.i, dir: t.dir, paid: t.paid })),
@@ -1474,6 +1484,14 @@ function deserialize(s) {
     for (const id of G.ownedSt) if (stations[id]) G.unlocked.add(stations[id].region);
     for (const id of G.ownedSecs) { const sc = secById.get(id); if (sc) G.unlocked.add(sc.region); }
     if (G.rep == null) G.rep = CFG.repStart;
+    // 구형 선로 이전 저장: 산 구간이 있는 노선은 실제 사양(전철·복선·속도)을 개량한 것으로 넣어 줌(노선이 갑자기 느려지거나 막히지 않게)
+    if (!(o.trackVer >= 2)) for (const l of lines) {
+      if (!l.sections.some(sc => G.ownedSecs.has(sc.id))) continue;
+      const u = G.lineUp[l.id] = G.lineUp[l.id] || {};
+      if (l.real.elec && !l.elec) u.elec = true;
+      if (l.real.dbl && !l.dbl) u.dbl = true;
+      const want = l.real.vmax + (u.speed || 0); if (want > l.vmax) u.speed = want - l.vmax;
+    }
     // 사업권이 생기기 전 저장: 이미 연 중국·일본 지역이나 그 나라 열차가 있으면 사업권을 가진 것으로
     for (const r of G.unlocked) { const lc = licenseOf(r); if (lc) G.licenses.add(lc); }
     for (const t of [...(o.trains || []), ...(o.depot || [])]) { const c = CFG.kinds[t.kind]?.country; if (CFG.license[c]) G.licenses.add(c); } }

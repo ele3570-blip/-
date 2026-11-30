@@ -10,8 +10,7 @@
 - skorea_municipalities_geo_simple.json : 시군구 경계(같은 출처) → 역이 속한 시군 판정
 
 선로(노선별 역 순서)는 아래 LINES에 직접 적었다. 무궁화~KTX가 서는 역만 넣고,
-수도권 전철·도시철도 전용역은 뺀다. 역 사이 모양·거리는 train/data/rail_geom.json(OpenStreetMap 선로,
-build_rail_geom.py로 만듦)을 쓰고, 없는 구간만 직선거리 × 선형 보정(CURVE).
+수도권 전철·도시철도 전용역은 뺀다. 역 사이 거리는 train/data/rail_geom.json(OpenStreetMap 선로, build_rail_geom.py로 만듦)의 실제 선로 길이를 쓰고(지도는 직선으로 그림), 없는 구간만 직선거리 × 선형 보정(CURVE).
 """
 import csv, json, math, os, sys
 
@@ -389,7 +388,7 @@ def main():
             if km(coord[a], coord[c]) < 0.6 * max(km(coord[a], coord[b]), km(coord[b], coord[c])):
                 print(f'  ! {name} 꺾임: {a}-{b}-{c}', file=sys.stderr)
         lines_out.append({'id': lid, 'name': name, 'kind': kind, 'elec': elec, 'dbl': dbl, 'vmax': vmax,
-                          'stations': [idx[s] for s in ss], 'km': segs, 'geom': geo, 'country': LINE_COUNTRY.get(lid, 'kr'),
+                          'stations': [idx[s] for s in ss], 'km': segs, 'country': LINE_COUNTRY.get(lid, 'kr'),
                           **({'cross': LINE_CROSS[lid]} if lid in LINE_CROSS else {})})
 
     # 지도 배경: 시도 경계(단순화)
