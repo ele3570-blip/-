@@ -415,8 +415,8 @@ function draw() {
     ctx.beginPath(); ctx.roundRect(X - w / 2, Y - 8, w, 16, 8); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(txt, X, Y);
   }
-  // 열차
-  for (const t of G.trains) {
+  // 열차: 노선마다 한 대만(선택한 열차가 있으면 그 열차), 옆에 대수
+  for (const t of shownTrains()) {
     const { X, Y, ang } = trainScreen(t);
     const tier = S.tierOf(t), full = t.pax.length / tier.cap;
     ctx.save(); ctx.translate(X, Y); ctx.rotate(ang);
@@ -426,6 +426,14 @@ function draw() {
     // 승차율
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(-w / 2 + 2, -1, (w - 4) * Math.min(1, full), 2);
     ctx.restore();
+    const n = S.routeTrains(t.route).length;
+    if (n > 1) {
+      const txt = `×${n}`; ctx.font = '700 11px "Pretendard","Apple SD Gothic Neo",sans-serif';
+      const bw = ctx.measureText(txt).width + 8, bx = X + 10, by = Y - 16;
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = t.route.color; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, 15, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#111827'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + 4, by + 8);
+    }
   }
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   // 선택한 역: 승객이 가고 싶은 곳
@@ -1341,9 +1349,15 @@ function stationAt(px, py) {
   for (const s of stations) { const d = Math.hypot(sx(s.x) - px, sy(s.y) - py) - stationR(s); if (d < bd) { bd = d; best = s; } }
   return best;
 }
+// 지도에 보일 열차: 노선마다 한 대(선택·마우스 올린 열차가 그 노선 것이면 그 열차)
+function shownTrains() {
+  const pick = new Map();
+  for (const t of G.trains) { const r = t.route, cur = pick.get(r); if (!cur || t === selected?.t || t === hoverTrain || (cur !== selected?.t && cur !== hoverTrain && t.id < cur.id)) pick.set(r, t); }
+  return [...pick.values()];
+}
 function trainAt(px, py) {
   let best = null, bd = 10;
-  for (const t of G.trains) { const p = trainScreen(t), d = Math.hypot(p.X - px, p.Y - py); if (d < bd) { bd = d; best = t; } }
+  for (const t of shownTrains()) { const p = trainScreen(t), d = Math.hypot(p.X - px, p.Y - py); if (d < bd) { bd = d; best = t; } }
   return best;
 }
 // 화면 점들(선)과 점 사이 거리
@@ -1607,7 +1621,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.59'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.60'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
