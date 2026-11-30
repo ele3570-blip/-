@@ -86,6 +86,7 @@ const CFG = {
   carKmh: 75, carExtraMin: 15,       // 경쟁: 자동차로 가는 시간
   // 시간대 비율(5시~23시). 출퇴근과 오후에 많음
   hourly: Array(24).fill(1), // 24시간 운행: 시간마다 같은 승객(출퇴근 피크 없음)
+  demandHours: 19, // 하루 승차 자료(실제 5시~24시)를 시간마다 1/19씩 → 밤(0~5시)에도 낮만큼 승객이 와서 하루 승객이 24/19배
   peaks: [], // 출퇴근 피크 없음
   maxWaitMin: 90, okWaitMin: 15,
   patienceMin: 20, patienceExtraMean: 40, patienceMax: 150,
@@ -204,7 +205,7 @@ const CFG = {
   starter: { stations: ['동대구'], sections: ['gyeongbu@daegu'], depot: ['local'] }, // 시작: 동대구역 + 비둘기호 1대
 };
 const HOUR0 = 0;
-const hourSum = CFG.hourly.reduce((a, b) => a + b, 0);
+const hourSum = CFG.hourly.reduce((a, b) => a + b, 0) * (CFG.demandHours || 24) / CFG.hourly.length; // 밤 수요: 시간마다 낮과 같은 몫
 
 // ───────────────────────── 지도 좌표 ─────────────────────────
 const LAT0 = 36.2, LON0 = 127.8, KX = 111.32 * Math.cos(LAT0 * Math.PI / 180), KY = 110.54;
@@ -582,7 +583,7 @@ let edgeLoadFactor = new Map(); // 엣지 → 느려지는 배율(≥1)
 let servedBy = new Map();       // 역 → [노선]
 let destTable = new Map();      // 출발역 → { list:[역], cum:[], total, served } (served = 이어진 목적지 비율 × 서비스 질)
 let commuteTable = new Map();   // 출발역 → { list, cum, total(하루 통근 승객), map: d → { w, opts } }
-const commuteSum = CFG.commute.hourly.reduce((a, b) => a + b, 0);
+const commuteSum = CFG.commute.hourly.reduce((a, b) => a + b, 0) * (CFG.demandHours || 24) / CFG.commute.hourly.length; // 통근도 밤에 낮만큼
 const spawnAccC = new Map();
 const baseWeight = new Map();   // 출발역 → { d → 끌림 } (열린 역 전부)
 
