@@ -85,23 +85,23 @@ const CFG = {
   tripDecayKm: 200, tripFloor: 0.1, tripLocal: 1.5, tripLocalKm: 30,
   carKmh: 75, carExtraMin: 15,       // 경쟁: 자동차로 가는 시간
   // 시간대 비율(5시~23시). 출퇴근과 오후에 많음
-  hourly: Array(24).fill(1), // 24시간 운행: 시간마다 같은 승객(출퇴근 피크 없음)
-  demandHours: 19, // 하루 승차 자료(실제 5시~24시)를 시간마다 1/19씩 → 밤(0~5시)에도 낮만큼 승객이 와서 하루 승객이 24/19배
+  hourly: Array(19).fill(1), // 5시~24시, 시간마다 같은 승객(출퇴근 피크 없음)
+  demandHours: 19,
   peaks: [], // 출퇴근 피크 없음
   maxWaitMin: 90, okWaitMin: 15,
   patienceMin: 20, patienceExtraMean: 40, patienceMax: 150,
   holdRatio: 0.75, maxHoldMin: 40, // 종착역에서 앞차와 간격이 좁으면 대기
   repStart: 1.0, repMin: 0.6, repMax: 1.4, repSpeed: 0.35,
   psoMinSat: 60, psoRatio: 0.5,    // 공익서비스 보상: 적자라도 만족도가 높으면 적자의 50%
-  dayStartMin: 0, dayEndMin: 24 * 60, // 24시간 운행
+  dayStartMin: 5 * 60, dayEndMin: 24 * 60, // 운행 시간 5시~24시
   // 시간표: 첫차·막차, 종착역 돌아서는 시간, 승객이 기다려 줄 수 있는 최대 시간(일반·통근), 역에 오는 시각(출발 몇 분 전), 늦은 편을 결행으로 보는 시간
-  tt: { first: 0, last: 1439, turnMin: 5, maxWait: 150, maxWaitCommute: 45, appearBefore: 10, lateGrace: 20, onTimeMin: 5 },
+  tt: { first: 330, last: 1380, turnMin: 5, maxWait: 150, maxWaitCommute: 45, appearBefore: 10, lateGrace: 20, onTimeMin: 5 },
   // 통근 수요(광역열차 전용): 코레일 승하차 자료에 거의 없는 짧은 출퇴근 이동을 더함
   //  두 역 하루(게임) 통근 = k × √(승차A × 승차B) × e^(−거리/decayKm) × 배차 배율(0.1 + 0.9·e^(−배차/freqMin))
   //  minKm~maxKm 사이만. 출퇴근 시간(7~9시, 17~19시)에 몰림
   //  승하차 자료에 거의 안 잡히는 도시 역 보정: 통근 계산에서만 광역시 구(○○구)에 있는 역은 최소 cityFloor, 그 밖은 townFloor
   commute: { k: 0.05, decayKm: 25, minKm: 4, maxKm: 70, freqMin: 30, cityFloor: 2000, townFloor: 300,
-    hourly: Array(24).fill(1) }, // 통근 승객도 하루 내내 고르게
+    hourly: Array(19).fill(1) }, // 통근 승객도 운행 시간 내내 고르게
   // 회사 레벨: 누적 운임 수입으로 오르고, 레벨마다 열차·지역·공사가 풀림
   levels: [
     { need: 0,                desc: '비둘기호 · 광역전철 4량 · 대구권 · 전철화 공사' },
@@ -204,7 +204,7 @@ const CFG = {
   // 시작: 동대구역 + 경부선 대구권 구간 + 차량기지에 무궁화호 1대. 노선은 없음
   starter: { stations: ['동대구'], sections: ['gyeongbu@daegu'], depot: ['local'] }, // 시작: 동대구역 + 비둘기호 1대
 };
-const HOUR0 = 0;
+const HOUR0 = 5;
 const hourSum = CFG.hourly.reduce((a, b) => a + b, 0) * (CFG.demandHours || 24) / CFG.hourly.length; // 밤 수요: 시간마다 낮과 같은 몫
 
 // ───────────────────────── 지도 좌표 ─────────────────────────
@@ -421,7 +421,7 @@ const TT_BANDS = [
 ];
 const NICE_HW = [5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 45, 60, 75, 90, 120, 150, 180, 240];
 const defaultTT = () => ({ auto: true, first: CFG.tt.first, last: CFG.tt.last, hw: { dawn: 60, am: 60, day: 60, pm: 60, night: 60 } });
-// 시간표 없음: 모든 노선이 24시간, 가진 열차로 낼 수 있는 고른 간격(예전 저장의 직접 짠 시간표도 무시)
+// 시간표 없음: 모든 노선이 첫차 5:30~막차 23:00, 가진 열차로 낼 수 있는 고른 간격(예전 저장의 직접 짠 시간표도 무시)
 const ttOf = r => (r.tt && r.tt.auto && r.tt.first === CFG.tt.first && r.tt.last === CFG.tt.last) ? r.tt : (r.tt = defaultTT());
 // 한쪽 종착역 출발 → 반대쪽 도착(분). 참고 열차 기준
 function oneWayMin(r, tier = refTier(r)) { let m = 0; for (const l of r.legs) m += legMinutes(l, tier); return m + CFG.dwellBase * Math.max(0, r.stops.length - 2); }
@@ -1000,7 +1000,7 @@ function monthReport() {
 }
 function startMonth() { G.mon = newMonth(); G.mon.startDay = G.day; for (const r of G.routes) r.mon = { pax: 0, rev: 0, cost: 0, left: 0 }; }
 // 어제 하루 중 열차가 가장 많이 필요했던 시간대의 대수(시간대마다 그 시간대 몫 비용으로 이익이 가장 큰 대수 중 최대)
-function yesterdayPeak(r) { // 어제 하루 기록으로 이익이 가장 큰 열차 수(24시간 운행, 시간대 차이 없음)
+function yesterdayPeak(r) { // 어제 하루 기록으로 이익이 가장 큰 열차 수(시간대 차이 없음)
   if (!r.yest || r.yest.board < 20) return null;
   const n0 = r.yestN || routeTrains(r).length; if (!n0) return null;
   const fare = (r.yestRev || 0) / r.yest.board, dayCost = (r.yestCost || 0) + refTier(r).perDay * n0;
