@@ -64,7 +64,11 @@ LINES = [
     ('gyooe', '교외선', 'conv', False, False, 80, '대곡 원릉 일영 장흥 송추 의정부'),
     ('gyeongwon', '경원선', 'conv', True, True, 100, '청량리 의정부 동두천'),
     ('gyeongchun', '경춘선', 'conv', True, True, 180, '상봉 춘천'),
+    # 동해북부선(공사 중, 단선 전철 200km/h): 강릉–제진. 제진에서 북한 동해선(금강산청년)으로 이어짐(nk_data)
+    ('donghae_bukbu', '동해북부선', 'conv', True, False, 200, '강릉 주문진 양양 속초 간성 제진'),
 ]
+# 아직 개통 안 한 역(승하차 자료 없음): 하루 승차·하차 추정(비슷한 규모 강원 동해안 역: 동해 1,160 · 묵호 620 · 정동진 350명)
+PLANNED_ON = {'주문진': 400, '양양': 500, '속초': 1500, '간성': 250, '제진': 100}
 CURVE = {'conv': 1.15, 'hs': 1.05}
 
 # 위키데이터에 없거나 같은 이름이 여럿인 역(lon, lat)
@@ -80,6 +84,9 @@ COORD_FIX = {
     '연산': (127.2007488, 36.2122515),
     '용문': (127.5945, 37.4823),
     '대곡': (126.8112, 37.6315),
+    # 동해북부선 계획 역(대략 위치)
+    '주문진': (128.8215, 37.8930), '양양': (128.6370, 38.0580), '속초': (128.5740, 38.1960),
+    '간성': (128.4650, 38.3780), '제진': (128.4080, 38.5520),
 }
 COORD_MID = {'일신': ('석불', '매곡'), '판교(충남)': ('웅천', '서천')}  # 좌표 없음 → 이웃 역 가운데
 
@@ -258,6 +265,7 @@ def main():
     print(f'실제 선로 모양: {len(GEOM)}개 구간', file=sys.stderr)
     rows = list(csv.DictReader(open(os.path.join(RAW, 'korail_station_ridership_2025.csv'), encoding='utf-8')))
     rid = {r['역명']: (int(r['승차인원']), int(r['하차인원'])) for r in rows}
+    for n, on in PLANNED_ON.items(): rid.setdefault(n, (on * 365, on * 365))
 
     # KTX 비율: 2023년 역별 KTX 승차 ÷ 전체 승차(2025)
     ktx = {}
@@ -372,6 +380,11 @@ def main():
         stations.append({'name': s, 'lon': lon, 'lat': lat, 'on': on, 'off': on, 'ktx': 0,
                          'region': creg[locate(lon, lat, cadm)['shapeName']], 'si': '', 'cn': 1})
         coord[s] = (lon, lat)
+
+    # 새로 넣은 계획 역은 맨 뒤로: 역 번호(저장 파일이 씀)가 예전 역과 같게 유지되도록
+    planned = [stations[idx[n]] for n in PLANNED_ON if n in idx]
+    stations = [st for st in stations if not any(st is p for p in planned)] + planned
+    idx = {st['name']: i for i, st in enumerate(stations)}
 
     # 검사: 이웃 역이 너무 멀거나 지그재그면 알림
     lines_out = []

@@ -25,6 +25,8 @@ NK_LINES = [
     ('pyongnam', '평남선', 'conv', True, False, 70, '평양 강선 강서 룡강 신남포'),
     ('hwanghae', '황해청년선', 'conv', True, False, 60, '사리원청년 신원 해주청년'),
     ('pyongdeok', '평덕선', 'conv', True, False, 60, '구장청년 덕천 북창 신성천'),
+    # 동해선 북측 연결 구간(2007년 시험 운행): 금강산청년–제진(남한 역, 동해북부선 끝)
+    ('donghae_nk', '동해선(금강산~제진)', 'conv', False, False, 60, '금강산청년 제진'),
 ]
 # 경의선을 도라산까지 늘림(남한 쪽): 대곡 → 임진강 → 도라산
 GYEONGUI_EXT = '임진강 도라산'
