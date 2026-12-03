@@ -1,3 +1,4 @@
+import { korea } from './helpers'
 import { newGame } from '../src/core/state'
 import {
   sendTrain, sendAlong, setRoute, currentFuel, arriveIfDue, fastArrive, instantRefuel, attachCar, detachCar,
@@ -7,7 +8,7 @@ import {
 const MIN = 60_000
 const KOREA = ['seoul-daejeon', 'daejeon-daegu', 'daegu-busan']
 function ready() {
-  const s = newGame(0, 1)
+  const s = korea(0, 1)
   expect(setRoute(s, 1, KOREA, 0)).toEqual({ ok: true })
   return s
 }

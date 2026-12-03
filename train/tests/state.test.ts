@@ -13,10 +13,9 @@ test('새 게임: 서울·대구·부산, 코인 1000, 티켓 5, 증기 1대(객
   expect(t.cars.map(c => c.kind)).toEqual(['passenger', 'passenger', 'cargo'])
   expect(t.trip).toBeNull()
 })
-test('새 게임: 서울–대전–대구–부산만 선로 1, 나머지는 0, 동아시아 사업권만', () => {
+test('새 게임: 모든 구간 선로 0개(사야 달릴 수 있음), 동아시아 사업권만', () => {
   const s = newGame(0, 1)
-  const start = ['seoul-daejeon', 'daejeon-daegu', 'daegu-busan']
-  for (const seg of SEGMENTS) expect(s.tracks[seg.id]).toBe(start.includes(seg.id) ? 1 : 0)
+  for (const seg of SEGMENTS) expect(s.tracks[seg.id]).toBe(0)
   expect(s.regions).toEqual(['eastasia'])
 })
 test('serialize → deserialize 하면 같은 상태', () => {

@@ -1,10 +1,11 @@
+import { korea } from './helpers'
 import { newGame } from '../src/core/state'
 import { setRoute, sendTrain, arriveIfDue, fastArrive } from '../src/core/trains'
 import { spawnJob, loadJob, unloadJob, storageCapacity, jobsAt, jobReward } from '../src/core/jobs'
 import type { GameState, Job } from '../src/core/types'
 
 function ready() {
-  const s = newGame(0, 1)
+  const s = korea(0, 1)
   setRoute(s, 1, ['seoul-daejeon', 'daejeon-daegu', 'daegu-busan'], 0)
   return s
 }
@@ -210,7 +211,7 @@ test('지나가지 않는 역으로 가는 일감은 그대로 실려 있다', (
   expect(j.at).toEqual({ train: 1 })
 })
 test('노선이 하나도 없을 때 생긴 일감은 환승 일감이 아니다', () => {
-  const s = newGame(0, 1) // 기차 1은 노선 없음
+  const s = korea(0, 1) // 기차 1은 노선 없음
   const j = spawnTo(s, 'seoul', 'daegu')
   expect(j.transfer).toBe(false)
 })

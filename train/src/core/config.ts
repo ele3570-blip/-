@@ -47,7 +47,7 @@ export const CFG = {
   /** 개발용: 켜 두면 코인·티켓을 10만까지 채워 준다. 정식 출시 전에 꼭 false로 바꾼다. */
   dev: { enabled: true, coins: 100_000, tickets: 100_000 },
   start: { coins: 1000, tickets: 5, stations: ['seoul', 'daegu', 'busan'], trainAt: 'seoul',
-    /** 처음부터 선로가 깔린 구간. 나머지는 선로를 사야 달릴 수 있다 */
-    tracks: ['seoul-daejeon', 'daejeon-daegu', 'daegu-busan'] },
+    /** 처음부터 선로가 깔린 구간. 비어 있으면 모든 구간의 선로를 사야 달릴 수 있다 */
+    tracks: [] as string[] },
   facilityList: ['restaurant', 'store', 'hotel', 'warehouse', 'garage', 'souvenir'] as FacilityType[],
 }
