@@ -3,3 +3,8 @@ data/ridership_long.csv
 *.zip
 *.osm.pbf
 __pycache__/
+
+# 기차 게임 빌드 결과물과 작업 기록
+train/node_modules/
+train/dist/
+.superpowers/
