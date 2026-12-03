@@ -627,6 +627,14 @@ function routeTracksHtml(r) {
     <div style="font-size:12px">${legend}</div>
     <div class="muted" style="font-size:12px;margin-top:2px">${runs.map(x => `<span style="color:${TRACK[x.t].color};font-weight:600">${esc(x.line.name)}</span> ${fmt(x.km)}km`).join(' → ')}</div>`;
 }
+// 광역열차 노선: 통근 승객(오늘·어제)과 하루 통근 수요, 배차를 줄이면 얼마나 늘어나는지
+function commuteHtml(r) {
+  if (!CFG.kinds[r.kind].commute) return '';
+  if (!S.routeTrains(r).length || !r.commuteQ) return `<div class="muted">🧑‍💼 통근 수요: 열차를 넣으면 정차역 사이(4~70km) 출퇴근 승객이 생깁니다</div>`;
+  const hw = S.headway(r), now = S.commuteDemand(r), better = [10, 20, 30].filter(h => h < hw - 1).map(h => `${h}분이면 ${fmt(Math.round(S.commuteDemand(r, h)))}명`);
+  return `<div>🧑‍💼 통근 승객 오늘 <b>${fmt(r.commuteToday || 0)}</b>명${r.yestCommute != null ? ` · 어제 ${fmt(r.yestCommute)}명` : ''} · 하루 수요 약 <b>${fmt(Math.round(now))}</b>명</div>
+    ${better.length ? `<div class="muted">배차를 줄이면 통근 수요가 늘어요: ${better.join(' · ')}</div>` : ''}`;
+}
 function routeHtml(r) {
   const ts = S.routeTrains(r), K = CFG.kinds[r.kind];
   const oneWay = S.rideMinutes(r, 0, r.stops.length - 1), hw = S.headway(r);
@@ -640,6 +648,7 @@ function routeHtml(r) {
     ${routeTracksHtml(r)}
     ${routeStopsHtml(r)}
     <div>오늘 승객 <b>${fmt(r.paxToday || 0)}</b>명 · 수입 ${won(r.revToday || 0)} · 운행비 ${won(r.costToday || 0)} · <span class="${profit >= 0 ? 'pos' : 'neg'}">${won(profit)}</span></div>
+    ${commuteHtml(r)}
     <div>기다리는 승객 ${fmt(waiting)}명${r.leftToday ? ` · <span class="neg">만석으로 못 탄 승객 ${fmt(r.leftToday)}명</span>` : ''}</div>`;
   if (!S.routeOpen(r)) h += `<div class="neg">열리지 않은 지역을 지나 운행할 수 없습니다</div>`;
   // 열차 추가 버튼은 등급 올리기 버튼과 같은 줄에
@@ -1008,7 +1017,7 @@ function renderHelp() {
     · 📊 열차 등급표: 차량기지 맨 위 버튼(<button data-tiers="1" style="padding:1px 6px;font-size:12px">열기</button>)<br>
     · 🚂 완행열차: 비둘기호 → 통일호 → 무궁화호 (싸고 느림, 모든 선로)<br>
     · 🚆 일반열차: 새마을호 → 누리로 → ITX-새마을 → ITX-마음 (누리로부터 전철화 선로만)<br>
-    · 🚈 광역열차: 대경선 같은 지역 통근열차. 전철화 선로만. 광역열차만 태우는 <b>통근 승객</b>(4~70km)이 따로 있고, 배차가 잦을수록(10~20분) 크게 늘어납니다. 대도시 주변(대구·대전·수도권)에서 유리<br>
+    · 🚈 광역열차: 대경선 같은 지역 통근열차. 전철화 선로만. 광역열차만 태우는 <b>통근 승객</b>(4~70km)이 따로 있고, 배차가 잦을수록(10~20분) 크게 늘어납니다. 대도시 주변(대전·수도권·광주·부산)에서 유리. 노선 카드에서 통근 승객과 하루 통근 수요, 배차를 줄이면 얼마나 늘지 볼 수 있음<br>
     · 🕛 기차는 5시~24시 운행(첫차 5:30, 막차 23:00)하고 시간표는 없습니다. 노선마다 가진 열차로 고른 간격으로 다니고, 승객은 운행 시간 내내 고르게 옵니다(출퇴근 피크 없음)<br>
     · 🛤 선로는 모두 구형(일반선: 비전철·단선·100km/h, 고속선: 250km/h)으로 시작. 🔧 선로에서 전철화(Lv${CFG.gate.work.elec}) · 복선화(Lv${CFG.gate.work.dbl}) · 고속화(Lv${CFG.gate.work.speed})로 개량. 광역·KTX·ITX는 전철화가 필요하고, 단선은 시간당 ${CFG.capSingle}대까지<br>
     · 🏙️ 역세권 개발: 산 역을 누르면 역 상가(소형역부터, +10%) → 환승센터(중형 이상 환승역, Lv${CFG.dev.levels[2].gate}, +25%) → 역세권 복합개발(대형 이상 환승역, Lv${CFG.dev.levels[3].gate}, +45%). 간이역은 안 됨. 그 역 승객이 늘고 들인 돈의 ${(CFG.dev.rent * 100).toFixed(2)}%가 매일 임대 수입<br>
@@ -1621,7 +1630,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.63'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.64'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
