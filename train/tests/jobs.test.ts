@@ -9,7 +9,7 @@ function ready() {
   return s
 }
 function addJob(s: GameState, j: Partial<Job>): Job {
-  const job: Job = { id: s.nextJobId++, kind: 'passenger', from: 'seoul', to: 'busan', baseReward: 100, carriers: [], at: { station: 'seoul' }, ...j }
+  const job: Job = { id: s.nextJobId++, kind: 'passenger', from: 'seoul', to: 'busan', baseReward: 100, transfer: false, at: { station: 'seoul' }, ...j }
   s.jobs.push(job)
   return job
 }
@@ -76,18 +76,13 @@ test('목적지에서 내리면 보상 지급, 일감 삭제, 통계 증가', ()
   expect(s.missions.stats.coinsEarned).toBe(100)
   expect(s.missions.stats.deliveredTo.busan).toBe(1)
 })
-test('기차 2대가 나르면 ×1.25, 4대가 나르면 ×1.5(상한)', () => {
-  const s = ready()
-  expect(jobReward(s, addJob(s, { carriers: [1, 2] }))).toBe(125)
-  expect(jobReward(s, addJob(s, { carriers: [1, 2, 3, 4] }))).toBe(150)
-})
 test('부산에 음식점이 있으면 부산 도착 승객 ×1.3, 서울에 편의점이 있으면 서울 출발 ×1.2', () => {
   const s = ready()
   s.stations.busan.facilities.push('restaurant')
-  expect(jobReward(s, addJob(s, { carriers: [1] }))).toBe(130)
-  expect(jobReward(s, addJob(s, { kind: 'cargo', carriers: [1] }))).toBe(100)
+  expect(jobReward(s, addJob(s, {}))).toBe(130)
+  expect(jobReward(s, addJob(s, { kind: 'cargo' }))).toBe(100)
   s.stations.seoul.facilities.push('store')
-  expect(jobReward(s, addJob(s, { carriers: [1] }))).toBe(156)
+  expect(jobReward(s, addJob(s, {}))).toBe(156)
 })
 test('목적지가 아닌 내 역에 내리면 환승으로 남는다', () => {
   const s = ready()
@@ -97,7 +92,6 @@ test('목적지가 아닌 내 역에 내리면 환승으로 남는다', () => {
   arriveIfDue(s, s.trains[0], 20 * 60_000)
   expect(unloadJob(s, 1, j.id, 20 * 60_000)).toEqual({ ok: true })
   expect(j.at).toEqual({ station: 'daegu' })
-  expect(j.carriers).toEqual([1])
 })
 test('적재 칸이 꽉 찬 역에 환승으로 내리면 storageFull', () => {
   const s = ready()
@@ -124,30 +118,56 @@ test('상자 일감 배달 → inventory.crates에 해당 등급 +1, 코인 변�
   expect(s.inventory.crates.rare).toBe(1)
   expect(s.coins).toBe(1000)
 })
-test('여러 기차를 거친 배달은 환승 통계에 들어간다', () => {
-  const s = ready()
-  const j = addJob(s, { carriers: [2] })
-  loadJob(s, 1, j.id, 0)
-  sendTrain(s, 1, 'busan', 0)
-  arriveIfDue(s, s.trains[0], 20 * 60_000)
-  unloadJob(s, 1, j.id, 20 * 60_000)
-  expect(s.missions.stats.transfersDelivered).toBe(1)
-  expect(s.coins).toBe(1125)
+
+function spawnTo(s: GameState, from: string, to: string, kind: 'passenger' | 'cargo' = 'passenger'): Job {
+  for (;;) {
+    const j = spawnJob(s, from)!
+    if (j.to === to && j.kind === kind) return j
+    s.jobs = s.jobs.filter(x => x !== j)
+  }
+}
+test('한 기차의 노선으로 갈 수 있는 목적지면 환승 일감이 아니다(보상 그대로)', () => {
+  const s = ready() // 기차 1의 노선: 서울–대전–대구–부산
+  const j = spawnTo(s, 'seoul', 'busan')
+  expect(j.transfer).toBe(false)
+  expect(jobReward(s, j)).toBe(j.baseReward)
 })
-test('제자리에서 싣고 내리기만 해서는 환승 보너스가 붙지 않는다(출발해야 나른 것으로 친다)', () => {
+test('생길 때 어느 기차 노선 하나로도 갈 수 없는 목적지면 환승 일감이고 보상 ×1.5', () => {
   const s = ready()
-  s.trains.push({ ...structuredClone(s.trains[0]), id: 2, route: [] })
-  const j = addJob(s, {})
-  expect(loadJob(s, 1, j.id, 0)).toEqual({ ok: true })
-  expect(unloadJob(s, 1, j.id, 0)).toEqual({ ok: true })
-  expect(loadJob(s, 2, j.id, 0)).toEqual({ ok: true })
-  expect(j.carriers).toEqual([])
-  expect(unloadJob(s, 2, j.id, 0)).toEqual({ ok: true })
-  expect(loadJob(s, 1, j.id, 0)).toEqual({ ok: true })
-  sendTrain(s, 1, 'busan', 0)
-  expect(j.carriers).toEqual([1])
+  s.stations.gwangju = { level: 1, facilities: [] }
+  const j = spawnTo(s, 'busan', 'gwangju')
+  expect(j.transfer).toBe(true)
+  expect(jobReward(s, j)).toBe(Math.round(j.baseReward * 1.5))
+})
+test('환승 여부와 보상은 생길 때 정해지고, 나중에 노선을 바꿔도 그대로다', () => {
+  const s = ready()
+  s.stations.gwangju = { level: 1, facilities: [] }
+  const j = spawnTo(s, 'busan', 'gwangju')
+  const reward = jobReward(s, j)
+  s.trains[0].route = ['daejeon-gwangju', 'seoul-daejeon', 'daejeon-daegu', 'daegu-busan']
+  expect(j.transfer).toBe(true)
+  expect(jobReward(s, j)).toBe(reward)
+})
+test('중간 역에 내렸다가 다시 실어 배달해도 보상은 생길 때 정한 그대로', () => {
+  const s = ready()
+  const j = addJob(s, { baseReward: 100 })
+  loadJob(s, 1, j.id, 0)
+  sendTrain(s, 1, 'daegu', 0)
   arriveIfDue(s, s.trains[0], 20 * 60_000)
   unloadJob(s, 1, j.id, 20 * 60_000)
+  loadJob(s, 1, j.id, 20 * 60_000)
+  sendTrain(s, 1, 'busan', 20 * 60_000)
+  arriveIfDue(s, s.trains[0], 40 * 60_000)
+  unloadJob(s, 1, j.id, 40 * 60_000)
   expect(s.coins).toBe(1100)
   expect(s.missions.stats.transfersDelivered).toBe(0)
+})
+test('환승 일감을 배달하면 환승 통계에 들어간다', () => {
+  const s = ready()
+  const j = addJob(s, { baseReward: 100, transfer: true })
+  loadJob(s, 1, j.id, 0)
+  s.trains[0].at = 'busan'
+  unloadJob(s, 1, j.id, 0)
+  expect(s.coins).toBe(1150)
+  expect(s.missions.stats.transfersDelivered).toBe(1)
 })

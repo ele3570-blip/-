@@ -62,7 +62,7 @@ function isValidState(x: unknown): x is GameState {
     if (!isObj(t) || !isNum(t.id) || !TRAIN_TYPES.includes(t.type as never) || !stationIds.has(t.at as string)) return false
     if (!Array.isArray(t.cars) || !Array.isArray(t.route) || !isObj(t.upgrades) || !isNum(t.fuelKm) || !isNum(t.fuelUpdatedAt)) return false
   }
-  for (const j of x.jobs) if (!isObj(j) || !isObj(j.at) || !Array.isArray(j.carriers) || !stationIds.has(j.to as string)) return false
+  for (const j of x.jobs) if (!isObj(j) || !isObj(j.at) || typeof j.transfer !== 'boolean' || !stationIds.has(j.to as string)) return false
   const inv = x.inventory
   if (!isObj(inv) || !Array.isArray(inv.locomotives) || !Array.isArray(inv.fuelCars) || !isNum(inv.passengerCars) || !isNum(inv.cargoCars)) return false
   if (!isObj(inv.parts) || !TRAIN_TYPES.every(t => isNum((inv.parts as Record<string, unknown>)[t]))) return false

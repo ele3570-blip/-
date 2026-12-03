@@ -101,7 +101,7 @@ test('칸이 꽉 차면 tooManyCars, 창고에 없으면 noCarInInventory', () =
 })
 test('짐이 실린 칸은 뗄 수 없다(carNotEmpty), 빈 칸은 창고로', () => {
   const s = ready()
-  s.jobs.push({ id: 9, kind: 'cargo', from: 'seoul', to: 'busan', baseReward: 10, carriers: [1], at: { train: 1 } })
+  s.jobs.push({ id: 9, kind: 'cargo', from: 'seoul', to: 'busan', baseReward: 10, transfer: false, at: { train: 1 } })
   expect(detachCar(s, 1, 2, 0)).toEqual({ ok: false, reason: 'carNotEmpty' })
   expect(detachCar(s, 1, 0, 0)).toEqual({ ok: true })
   expect(s.inventory.passengerCars).toBe(1)

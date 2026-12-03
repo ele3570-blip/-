@@ -38,7 +38,7 @@ export function renderStation(c: UICtx, id: StationId): string {
 export function jobLine(c: UICtx, jobId: number): string {
   const s = c.state()
   const j = s.jobs.find(x => x.id === jobId)!
-  const reward = j.kind === 'crate' ? T.crate[j.crateTier!] : `● ${num(jobReward(s, { ...j, carriers: j.carriers.length ? j.carriers : [0] }))}`
-  const transfer = j.carriers.length ? ` <span class="muted">(환승 ${j.carriers.length})</span>` : ''
+  const reward = j.kind === 'crate' ? T.crate[j.crateTier!] : `● ${num(jobReward(s, j))}`
+  const transfer = j.transfer ? ` <span class="tag transfer">환승</span>` : ''
   return `<span class="tag ${j.kind}">${T.job[j.kind]}</span> ${esc(station(j.from).name)} ${T.train.to} <b>${esc(station(j.to).name)}</b> · ${reward}${transfer}`
 }

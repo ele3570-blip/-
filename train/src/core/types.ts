@@ -14,7 +14,9 @@ export type LocoStat = 'speed' | 'pull' | 'eff'
 export interface Car { kind: CarKind; fuelType?: TrainType }
 export interface Job {
   id: number; kind: JobKind; from: StationId; to: StationId; baseReward: number
-  crateTier?: CrateTier; carriers: number[]; at: { station: StationId } | { train: number }
+  crateTier?: CrateTier
+  /** 생길 때 어느 기차 노선 하나로도 갈 수 없던 일감. 보상이 크고, 생길 때 정해져 바뀌지 않는다. */
+  transfer: boolean; at: { station: StationId } | { train: number }
 }
 export interface Trip { path: StationId[]; departAt: number; arriveAt: number; km: number }
 export interface Train {

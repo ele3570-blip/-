@@ -3,6 +3,7 @@ import { SEGMENTS, station, type StationId } from './data'
 import { distanceKm } from './geo'
 import { nextRandom } from './rng'
 import { findTrain } from './trains'
+import { pathInRoute } from './graph'
 import { fail, OK, type GameState, type Job, type Result } from './types'
 
 export function storageCapacity(s: GameState, st: StationId): number {
@@ -52,7 +53,9 @@ export function spawnJob(s: GameState, st: StationId): Job | null {
   const crateChance = CFG.crateJobChance * (own.facilities.includes('souvenir') ? CFG.facilityEffect.souvenirCrate : 1)
   const roll = nextRandom(s)
   let job: Job
-  const base = { id: s.nextJobId++, from: st, to, carriers: [], at: { station: st } }
+  // 생기는 순간의 노선으로, 기차 하나가 출발역에서 목적지까지 갈 수 있는지 본다
+  const transfer = !s.trains.some(t => pathInRoute(t.route, st, to) !== null)
+  const base = { id: s.nextJobId++, from: st, to, transfer, at: { station: st } }
   if (roll < crateChance) {
     job = { ...base, kind: 'crate', baseReward: 0, crateTier: CFG.crateJobTier(km) }
   } else {
@@ -68,8 +71,7 @@ export function jobReward(s: GameState, job: Job): number {
   let r = job.baseReward
   if (job.kind === 'passenger' && s.stations[job.to]?.facilities.includes('restaurant')) r *= CFG.facilityEffect.restaurantPassenger
   if (s.stations[job.from]?.facilities.includes('store')) r *= CFG.facilityEffect.storeOrigin
-  const n = Math.min(Math.max(job.carriers.length, 1), CFG.transferBonusMaxTrains)
-  r *= 1 + CFG.transferBonusPerTrain * (n - 1)
+  if (job.transfer) r *= CFG.transferJobBonus
   return Math.round(r)
 }
 
@@ -88,7 +90,7 @@ export function loadJob(s: GameState, trainId: number, jobId: number, now: numbe
   const job = s.jobs.find(j => j.id === jobId)
   if (!job || !('station' in job.at) || job.at.station !== t.at) return fail('jobNotHere')
   if (freeCars(s, trainId, job.kind === 'passenger') <= 0) return fail('noFreeCar')
-  job.at = { train: trainId } // 실어 나른 기차(carriers)는 출발할 때 기록한다(trains.sendTrain)
+  job.at = { train: trainId }
   return OK
 }
 
@@ -111,7 +113,7 @@ export function unloadJob(s: GameState, trainId: number, jobId: number, now: num
     }
     stats.delivered++
     stats.deliveredTo[job.to] = (stats.deliveredTo[job.to] ?? 0) + 1
-    if (job.carriers.length > 1) stats.transfersDelivered++
+    if (job.transfer) stats.transfersDelivered++
     s.jobs = s.jobs.filter(j => j !== job)
     return OK
   }
