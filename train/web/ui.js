@@ -1714,7 +1714,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.88'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.89'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
@@ -1741,17 +1741,20 @@ if (DEV) {
     const was = G.paused; G.paused = true; setSpeedUI();
     const d = S.dateOf(); let left = 0; while (!S.isMonthEnd(G.day + left)) left++;
     if (!await ask(`이번 달 마지막 날(${d.m}월 ${S.dateOf(G.day + left).d}일)까지 ${left ? `${left + 1}일을` : '오늘을'} 바로 진행하고 월 결산을 볼까요?`, '건너뛰기')) { G.paused = was; setSpeedUI(); return; }
-    // 빠르게: 2분 단위로 계산(0.5분 단위와 결과 차이 약 1%), 중간 날은 화면을 다시 그리지 않고, 하루씩 끊어서 진행 상황을 보여 줌
-    const total = left + 1; let done = 0;
+    // 빠르게: 5분 단위로 계산(1분 단위와 승객·수입 차이 약 1%), 건너뛰는 동안 지도를 그리지 않고, 한 번에 여러 날(약 0.1초어치)씩 계산
+    const total = left + 1; let done = 0; skipping = true;
     showModal(`<h3 style="margin:0 0 8px">⏭ 건너뛰는 중…</h3><div class="lvbar" style="display:block;height:8px"><i id="skipBar" style="width:0%"></i></div><div class="muted" id="skipTxt" style="margin-top:6px">0 / ${total}일</div>`);
     const step = () => {
-      while (G.t < CFG.dayEndMin) S.tick(2);
-      done++;
-      if (S.isMonthEnd() || done >= total) { hideModal(); endDay(); refreshAll(); return; } // 마지막 날: 월 결산 창
-      const R = S.closeDay();
-      if (R.over) { hideModal(); G.over = true; save(); refreshAll(); return toast('파산했습니다'); }
-      S.startNextDay();
-      if (G.tunnelNews) { hideModal(); tunnelNews(); refreshAll(); return; } // 해저터널 개통 알림이 뜨면 멈춤
+      const t0 = performance.now();
+      do {
+        while (G.t < CFG.dayEndMin) S.tick(5);
+        done++;
+        if (S.isMonthEnd() || done >= total) { skipping = false; hideModal(); endDay(); refreshAll(); return; } // 마지막 날: 월 결산 창
+        const R = S.closeDay();
+        if (R.over) { skipping = false; hideModal(); G.over = true; save(); refreshAll(); return toast('파산했습니다'); }
+        S.startNextDay();
+        if (G.tunnelNews) { skipping = false; hideModal(); tunnelNews(); refreshAll(); return; } // 해저터널 개통 알림이 뜨면 멈춤
+      } while (performance.now() - t0 < 100);
       $('skipBar').style.width = `${Math.round(done / total * 100)}%`; $('skipTxt').textContent = `${done} / ${total}일 · ${dateTxt()}`;
       setTimeout(step, 0);
     };
@@ -1983,6 +1986,7 @@ let last = performance.now(), uiTimer = 0;
 const touchedAt = new WeakMap();
 for (const id of ['infoCard', 'panel']) $(id).addEventListener('pointerdown', () => touchedAt.set($(id), performance.now()), true);
 const busyEl = el => el.matches(':hover') || performance.now() - (touchedAt.get(el) || -1e9) < 2000;
+let skipping = false;
 function frame(now) {
   const dtReal = Math.min(0.1, (now - last) / 1000);
   last = now;
@@ -1994,10 +1998,10 @@ function frame(now) {
       if (G.t >= CFG.dayEndMin) { endDay(); break; }
     }
   }
-  draw();
+  if (!skipping) draw(); // 건너뛰는 중엔 지도를 그리지 않아 계산에 시간을 다 씀
   uiTimer += dtReal;
   // 카드·패널을 만지는 중(마우스를 올렸거나, 누른 지 2초 안)에는 다시 그리지 않음: 누르던 버튼이 바뀌어 눌림이 사라지지 않게
-  if (uiTimer > 0.3) { uiTimer = 0; renderTop(); checkLevelUp(); if (selected && !busyEl($('infoCard'))) renderInfo(); if (openPanelName === 'routes' && !busyEl($('panel'))) renderRoutes(); }
+  if (uiTimer > 0.3 && !skipping) { uiTimer = 0; renderTop(); checkLevelUp(); if (selected && !busyEl($('infoCard'))) renderInfo(); if (openPanelName === 'routes' && !busyEl($('panel'))) renderRoutes(); }
   requestAnimationFrame(frame);
 }
 

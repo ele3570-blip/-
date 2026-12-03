@@ -584,7 +584,7 @@ function assignNext(t, minGap = 0) {
 // 하루 시작: 계획대로 열차를 종착역에 두고 첫 편 배정
 function layoutRoute(r) {
   const T = r.T; if (!T) return;
-  T.taken = [new Set(), new Set()]; T.cancel = [new Set(), new Set()]; T.load = [[], []];
+  T.taken = [new Set(), new Set()]; T.cancel = [new Set(), new Set()]; T.load = [[], []]; T.cc = [0, 0];
   const ts = routeTrains(r), L = r.stops.length - 1;
   ts.forEach((t, k) => {
     const st = T.starts[k];
@@ -601,9 +601,12 @@ function bookRun(sid, dest, opts, t0, maxWait = CFG.tt.maxWait) {
   for (const o of opts) {
     const r = o.r; if (!r || !r.active || !r.T) continue;
     const i = r.idxOf.get(sid), j = r.idxOf.get(o.x ?? dest); if (i == null || j == null || i === j) continue;
-    const d = j > i ? 0 : 1, T = r.T, off = T.off[d][i], cap = refTier(r).cap, a = Math.min(i, j), b = Math.max(i, j);
-    for (let idx = 0; idx < T.deps[d].length; idx++) {
-      const dep = T.deps[d][idx] + off; if (dep < t0) continue; if (best && dep >= best.dep) break;
+    const d = j > i ? 0 : 1, T = r.T, off = T.off[d][i], cap = T.cap ?? (T.cap = refTier(r).cap), a = Math.min(i, j), b = Math.max(i, j); // 정원은 시간표에 기억(매번 열차 전체를 훑지 않게)
+    // 출발표는 시각 순 → t0 이후 첫 편을 이분 탐색으로 찾고 거기서부터(예전엔 첫차부터 훑어 느렸음)
+    const D = T.deps[d]; let lo = 0, hi = D.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (D[m] + off < t0) lo = m + 1; else hi = m; }
+    for (let idx = lo; idx < D.length; idx++) {
+      const dep = D[idx] + off; if (best && dep >= best.dep) break;
       if (T.cancel[d].has(idx)) continue;
       const Ld = T.load[d][idx] || (T.load[d][idx] = new Uint16Array(r.legs.length));
       let ok = true; for (let k = a; k < b; k++) if (Ld[k] >= cap) { ok = false; break; }
@@ -1000,8 +1003,11 @@ function arrivePend() {
 function checkCancels() {
   for (const r of G.routes) {
     const T = r.T; if (!r.active || !T) continue;
-    for (let d = 0; d < 2; d++) for (let idx = 0; idx < T.deps[d].length; idx++) {
+    // 이미 확인한 편은 다시 안 봄(T.cc = 방향별 다음에 볼 편). 지난 편은 더 맡을 수 없어 결과가 바뀌지 않음
+    const cc = T.cc || (T.cc = [0, 0]);
+    for (let d = 0; d < 2; d++) for (let idx = cc[d]; idx < T.deps[d].length; idx++) {
       if (T.deps[d][idx] >= G.t - CFG.tt.lateGrace) break;
+      cc[d] = idx + 1;
       if (T.taken[d].has(idx) || T.cancel[d].has(idx)) continue;
       T.cancel[d].add(idx); G.today.cancel++; r.cancelToday = (r.cancelToday || 0) + 1;
     }
