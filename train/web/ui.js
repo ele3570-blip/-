@@ -1621,7 +1621,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.61'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.62'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
@@ -1807,7 +1807,7 @@ function renderHome() {
   const cont = curSlot != null ? { n: curSlot, label: '계속하기' } : li ? { n: last, label: '이어하기' } : null;
   $('homeMain').innerHTML = `
     ${cont ? `<button class="primary homebtn" data-home="continue">▶ ${cont.label}<small>${cont.n}번 칸 · ${esc((slotInfo(cont.n) || {}).date || '')}</small></button>` : ''}
-    <button class="${cont ? '' : 'primary '}homebtn" data-home="new">＋ 새 게임<small>동대구역 · 비둘기호 1대 · 4,500만원</small></button>
+    <button class="${cont ? '' : 'primary '}homebtn" data-home="new">＋ 새 게임<small>동대구역 · 비둘기호 1대 · ${won(CFG.startMoney)}</small></button>
     <button class="homebtn" data-home="load">📂 불러오기<small>저장 칸 ${SLOTS}개 · 백업 복사·붙여넣기</small></button>`;
   $('homeMain').hidden = false; $('homeSlots').hidden = true;
 }

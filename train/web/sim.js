@@ -6,7 +6,7 @@ const D = root.GAME_DATA;
 
 // ───────────────────────── 밸런스 설정 ─────────────────────────
 const CFG = {
-  startMoney: 45_000_000,
+  startMoney: 50_000_000,
   startRegion: 'daegu',
   demandScale: 1 / 5,           // 실제 5명 = 게임 승객 1명
   sellRatio: 0.5,
