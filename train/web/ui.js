@@ -463,6 +463,7 @@ function topDests(s, n) {
 }
 // 역 카드: 통근 수요(광역열차 전용, 한국만). 지금 생기는 통근 승객과, 주변을 다 이었을 때의 최대치
 function stCommuteHtml(s) {
+  if (!Object.values(CFG.kinds).some(K => K.commute)) return ''; // 광역열차가 없으면(v0.78) 통근 표시 없음
   const pot = S.commutePotential(s);
   if (pot < 1) return '';
   const c = S.stationCommute(s);
@@ -700,7 +701,7 @@ function trackHtml(e) {
     <span class="tag ${S.lineElec(l) ? 'ok' : 'warn'}">${S.lineElec(l) ? '전철화' : '비전철'}</span>
     <span class="tag gray">${l.kind === 'hs' ? '고속 복선' : S.lineDbl(l) ? '복선' : '단선'}</span>
     <span class="tag gray">${S.lineVmax(l)}km/h</span></div>${realSpec(l)}
-    <div class="muted">누른 곳: ${esc(A.name)}–${esc(B.name)} ${fmt(e.km)}km${l.kind === 'hs' ? ' · KTX만 다님' : S.lineElec(l) ? '' : ' · 광역열차·KTX·ITX-마음은 못 다님'}</div>
+    <div class="muted">누른 곳: ${esc(A.name)}–${esc(B.name)} ${fmt(e.km)}km${l.kind === 'hs' ? ' · KTX만 다님' : S.lineElec(l) ? '' : ' · KTX·ITX-마음은 못 다님'}</div>
     <div style="margin-top:4px">${slotHtml(l)}</div>`;
   for (const sc of e.secs) {
     const locked = sc.regions.find(r => !G.unlocked.has(r)), own = S.secOwned(sc), price = S.sectionPrice(sc);
@@ -880,7 +881,7 @@ function openTierTable() {
           <td>${fmt(L.perKm)}원</td><td>${won(L.perDay)}</td><td>${fmt(S.fareFor(L, 100))}원</td><td>${L.comfort}</td></tr>`; }).join('')}
     </table></div>`).join('');
   showModal(`<h3 style="margin:0 0 4px">📊 열차 등급표</h3>
-    <div class="muted" style="font-size:12px">등급을 올릴수록 최고속도·정원이 오릅니다. 최고속도는 선로 속도를 넘지 못합니다(일반선 고속화 최대 ${CFG.speedMax}, 고속선 최대 ${CFG.speedMaxHs}km/h). 정차 손실 = 역에 한 번 설 때 잃는 시간. ⚡ = 전철화 선로만<br>편성·좌석은 실제 열차 기준(대략). 게임 승객이 실제 하루 승차 인원의 1/5이라 <b>게임 정원 ≈ 실제 정원 ÷ 5</b>. 등급을 올리면 정원이 늘도록 누리로·ITX는 중련(두 편성 연결), 광역·산천·이음·청룡은 입석 포함</div>
+    <div class="muted" style="font-size:12px">등급을 올릴수록 최고속도·정원이 오릅니다. 최고속도는 선로 속도를 넘지 못합니다(일반선 고속화 최대 ${CFG.speedMax}, 고속선 최대 ${CFG.speedMaxHs}km/h). 정차 손실 = 역에 한 번 설 때 잃는 시간. ⚡ = 전철화 선로만<br>편성·좌석은 실제 열차 기준(대략). 게임 승객이 실제 하루 승차 인원의 1/5이라 <b>게임 정원 ≈ 실제 정원 ÷ 5</b>. 등급을 올리면 정원이 늘도록 누리로·ITX는 중련(두 편성 연결), 산천·이음·청룡은 입석 포함</div>
     <div style="max-height:62vh;overflow-y:auto">${body}</div>
     <button class="primary" id="askNo" style="width:100%;margin-top:10px">닫기</button>`);
   $('modalBox').style.maxWidth = 'min(980px, 96vw)'; $('askNo').onclick = hideModal;
@@ -1073,13 +1074,12 @@ function renderHelp() {
     · 📊 열차 등급표: 차량기지 맨 위 버튼(<button data-tiers="1" style="padding:1px 6px;font-size:12px">열기</button>)<br>
     · 🚂 완행열차: 비둘기호 → 통일호 → 무궁화호 (싸고 느림, 모든 선로)<br>
     · 🚆 일반열차: 새마을호 → 누리로 → ITX-새마을 → ITX-마음 (누리로부터 전철화 선로만)<br>
-    · 🚈 광역열차: 대경선 같은 지역 통근열차. 전철화 선로만. 광역열차만 태우는 <b>통근 승객</b>(4~70km)이 따로 있고, 배차가 잦을수록(10~20분) 크게 늘어납니다. 대도시 주변(대전·수도권·광주·부산)에서 유리. 노선 카드에서 통근 승객과 하루 통근 수요, 배차를 줄이면 얼마나 늘지, 역 카드에서 그 역의 통근 수요와 최대치를 볼 수 있음<br>
     · 🕛 기차는 5시~24시 운행(첫차 5:30, 막차 23:00)하고 시간표는 없습니다. 노선마다 가진 열차로 고른 간격으로 다니고, 승객은 운행 시간 내내 고르게 옵니다(출퇴근 피크 없음)<br>
-    · 🛤 선로는 모두 구형(일반선: 비전철·단선·100km/h, 고속선: 250km/h)으로 시작. 🔧 선로에서 전철화(Lv${CFG.gate.work.elec}) · 복선화(Lv${CFG.gate.work.dbl}) · 선로 증설(Lv${CFG.lineLv.gate[2]}~${CFG.lineLv.gate[4]}) · 고속화(Lv${CFG.gate.work.speed})로 개량. 광역·KTX·ITX는 전철화가 필요<br>
+    · 🛤 선로는 모두 구형(일반선: 비전철·단선·100km/h, 고속선: 250km/h)으로 시작. 🔧 선로에서 전철화(Lv${CFG.gate.work.elec}) · 복선화(Lv${CFG.gate.work.dbl}) · 선로 증설(Lv${CFG.lineLv.gate[2]}~${CFG.lineLv.gate[4]}) · 고속화(Lv${CFG.gate.work.speed})로 개량. KTX·ITX는 전철화가 필요<br>
     · 선로 등급 Lv1~5(단선 → 복선화 → 증설 3번): 노선 자리 ${CFG.lineLv.slots.join('·')}개, 시간당 열차 ${CFG.lineLv.cap.join('·')}대(고속선은 Lv2부터, 열차 +${CFG.lineLv.hsCapAdd}대). 노선 자리가 차면 그 선로를 지나는 노선을 더 만들 수 없음<br>
     · 🏙️ 역세권 개발: 산 역을 누르면 역 상가(소형역부터, +10%) → 환승센터(중형 이상 환승역, Lv${CFG.dev.levels[2].gate}, +25%) → 역세권 복합개발(대형 이상 환승역, Lv${CFG.dev.levels[3].gate}, +45%). 간이역은 안 됨. 그 역 승객이 늘고 들인 돈의 ${(CFG.dev.rent * 100).toFixed(2)}%가 매일 임대 수입<br>
     · 🏢 해외 사업권: 🇨🇳 중국(Lv${CFG.license.cn.gate}, ${won(CFG.license.cn.cost)}) · 🇯🇵 일본(Lv${CFG.license.jp.gate}, ${won(CFG.license.jp.cost)}). 🗺️ 지역에서 삼. 사야 그 나라 지역을 열고 열차를 살 수 있음<br>
-    · 🇨🇳 중국(Lv${CFG.gate.region.cn_dongbei}): 북한 신의주–단둥, 남양–투먼 국경으로 동북부터 차례로. 국경은 KTX와 중국 고속 동차만. 중국 선로는 중국 열차만(보통·쾌속, 고속 동차). 통근 승객(광역열차)은 한국에만. 승객이 많지만 운임이 쌈. 노선 모양은 직선<br>
+    · 🇨🇳 중국(Lv${CFG.gate.region.cn_dongbei}): 북한 신의주(단둥과 한 역), 남양–투먼 국경으로 동북부터 차례로. 국경은 KTX와 중국 고속 동차만. 중국 선로는 중국 열차만(보통·쾌속, 고속 동차). 승객이 많지만 운임이 쌈. 노선 모양은 직선<br>
     · 🌊 한일 해저터널(Lv${CFG.gate.tunnel}, ${won(CFG.tunnel.cost)}, ${CFG.tunnel.days}일): 🗺️ 지역에서 공사. 개통하면 일본 지역을 규슈부터 차례로 열 수 있음. 터널은 KTX·신칸센만, 일본 선로는 일본 열차만(보통·쾌속, 특급, 신칸센)<br>
     · 🚄 고속열차: KTX → KTX-산천 → KTX-이음 → KTX-청룡. 고속선과 전철화된 일반선<br>
     · 선로 색: 파랑 = 고속선(KTX만), 초록 = 전철 일반선, 갈색 점선 = 비전철 일반선(완행열차·새마을호만). 노선을 누르면 지나는 선로 종류가 색 띠와 km로 나옵니다<br>
@@ -1089,7 +1089,7 @@ function renderHelp() {
     · 열차가 더 필요한지: 노선 카드 맨 위 판정을 보세요. 🔴 만석 = 열차 추가나 큰 등급, 🟠 배차 간격이 김 = 열차 추가, 🟡 남음 = 1대 빼도 됨, 🟢 적당<br>
     · 빠를수록(자동차보다), 자주 다닐수록 승객이 늘고, 오래 기다리면 떠납니다<br>
     · 승객은 한 번까지 갈아탑니다(예: 대경선 → 동대구 → KTX). 요금은 탄 열차마다 냅니다<br>
-    · 🚧 건설 중인 노선(충청권 광역철도, 부전–마산 등)은 추후 업데이트로 추가됩니다<br>
+    · 🚧 건설 중인 노선(부전–마산 등)은 추후 업데이트로 추가됩니다<br>
     · 요금은 거리 비례(일반 ${CFG.kinds.general.levels[0].fare[1]}원/km~, KTX ${CFG.kinds.ktx.levels[0].fare[1]}원/km~). 운행비는 달린 거리만큼, 고정비는 하루 단위<br>
     · 결산은 달이 끝날 때마다(실제 달력, 2026년 1월부터) 합니다. 날짜가 넘어갈 때는 멈추지 않고, 자금 경고·강제 매각은 알림으로 알려 줍니다<br>
     · 🏦 은행: 회사 자산과 신용등급만큼 빌릴 수 있고, 이자는 날마다 자정에 빠져나갑니다. 흑자·만족도가 좋으면 등급이 올라 이자가 싸집니다<br>
@@ -1222,7 +1222,7 @@ function planLink(a, b, kind) {
   if (P && !detour && S.stOwned(b)) return { path: P, cost: 0, regions: [], secs: [], buySt: false };
   let Q = (detour ? Qbuy : P) || Qbuy;
   let elec = [];
-  // 전철화가 필요한 열차(광역·KTX·ITX-마음)인데 비전철 선로 때문에 막히면: 일반열차 길로 잇고 그 선로를 전철화까지 함께 제안
+  // 전철화가 필요한 열차(KTX·ITX-마음)인데 비전철 선로 때문에 막히면: 일반열차 길로 잇고 그 선로를 전철화까지 함께 제안
   const baseK = { jp: 'jp_local', cn: 'cn_local' }[CFG.kinds[kind].country] || 'local';
   if (!Q && (CFG.kinds[kind].elec || kind === 'ktx')) {
     const Qg = S.findPath(a, b, baseK, true) || S.findPath(a, b, baseK, 'all');
@@ -1690,7 +1690,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.77'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.78'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
@@ -1804,9 +1804,8 @@ function endDay() {
 }
 
 // ───────────────────────── 저장: 칸 3개 + 백업 ─────────────────────────
-const LITE = !!window.RAIL_LITE; // 시험판(간이역·광역열차 없음, lite.html): 저장 칸을 따로 씀
-const SLOTS = 3, META_KEY = LITE ? 'korea-rail-lite-meta' : 'korea-rail-meta';
-const slotKey = n => LITE ? `korea-rail-lite-slot-${n}` : `korea-rail-slot-${n}`;
+const SLOTS = 3, META_KEY = 'korea-rail-meta';
+const slotKey = n => `korea-rail-slot-${n}`;
 let curSlot = null; // 지금 하고 있는 저장 칸(홈에서 고르기 전엔 없음)
 const store = {
   get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -1825,7 +1824,6 @@ function save() {
 }
 // 예전 저장(한 칸) → 1번 칸으로 옮김
 (function migrate() {
-  if (LITE) return; // 시험판은 예전 저장을 가져오지 않음
   const old = store.get(S.SAVE_KEY);
   if (!old || store.get(slotKey(1))) return;
   try { S.deserialize(old); curSlot = 1; save(); curSlot = null; store.del(S.SAVE_KEY); } catch (e) { /* 깨진 저장 */ }

@@ -29,11 +29,6 @@ const CFG = {
       { name: 'ITX-새마을', cars: 12, seats: 752, cap: 150, vmax: 180, stopLoss: 1.5, perKm: 200, perDay: 40_000, fare: [3_600, 100], comfort: 20, upgrade: 3_500_000, color: '#dc2626', elec: true },
       { name: 'ITX-마음',   cars: 12, seats: 780, cap: 156, vmax: 200, stopLoss: 1.4, perKm: 160, perDay: 35_000, fare: [3_800, 106], comfort: 25, upgrade: 4_000_000, color: '#7c3aed', elec: true },
     ] },
-    metro: { name: '광역열차', icon: '🚈', price: 2_500_000, tracks: ['conv'], elec: true, country: 'kr', commute: true, levels: [
-      { name: '광역전철 4량', cars: 4, seats: 640, cap: 128, vmax: 110, stopLoss: 1.0, perKm: 150, perDay: 40_000, fare: [1_500, 40], comfort: 0, upgrade: 0,         color: '#0d9488' },
-      { name: '광역전철 6량', cars: 6, seats: 960, cap: 192, vmax: 130, stopLoss: 1.0, perKm: 210, perDay: 50_000, fare: [1_500, 43], comfort: 3, upgrade: 2_000_000, color: '#0891b2' },
-      { name: '광역전철 8량', cars: 8, seats: 1280, cap: 256, vmax: 150, stopLoss: 1.0, perKm: 270, perDay: 60_000, fare: [1_500, 46], comfort: 5, upgrade: 2_500_000, color: '#0369a1' },
-    ] },
     ktx: { name: '고속열차', icon: '🚄', price: 40_000_000, tracks: ['hs', 'conv'], elec: true, country: 'kr', tunnel: true, levels: [
       { name: 'KTX',      cars: 20, seats: 935, cap: 187,  vmax: 280, stopLoss: 3.8, perKm: 1_800, perDay: 700_000, fare: [8_400, 145], comfort: 20, upgrade: 0,          color: '#334155' },
       { name: 'KTX-산천', cars: 20, seats: 730, cap: 190,  vmax: 300, stopLoss: 3.3, perKm: 1_650, perDay: 650_000, fare: [8_400, 150], comfort: 27, upgrade: 15_000_000, color: '#1e3a8a' },
@@ -107,13 +102,13 @@ const CFG = {
     hourly: Array(19).fill(1) }, // 통근 승객도 운행 시간 내내 고르게
   // 회사 레벨: 누적 운임 수입으로 오르고, 레벨마다 열차·지역·공사가 풀림
   levels: [
-    { need: 0,                desc: '비둘기호 · 광역전철 4량 · 대구권 · 전철화 공사' },
+    { need: 0,                desc: '비둘기호 · 대구권 · 전철화 공사' },
     { need: 200_000_000,      desc: '경북 북부 지역 · 복선화 공사' },
     { need: 500_000_000,      desc: '경북 동해안 지역 · 통일호 · 고속화 공사' },
     { need: 1_000_000_000,    desc: '경남 지역' },
     { need: 2_400_000_000,    desc: '부산·울산 지역' },
     { need: 6_000_000_000,    desc: '무궁화호 · 새마을호' },
-    { need: 12_000_000_000,   desc: '광역전철 6량 · 충북 지역 · 누리로' },
+    { need: 12_000_000_000,   desc: '충북 지역 · 누리로' },
     { need: 20_000_000_000,   desc: '대전·충남·세종 지역' },
     { need: 40_000_000_000,   desc: 'KTX · 고속선 구간 구입 · ITX-새마을' },
     { need: 80_000_000_000,   desc: 'KTX-산천' },
@@ -121,7 +116,7 @@ const CFG = {
     { need: 240_000_000_000,  desc: '북한 개성·황해 지역(도라산–개성)' },
     { need: 400_000_000_000,  desc: 'ITX-마음 · 강원 지역' },
     { need: 600_000_000_000,  desc: '북한 평양·평남 지역' },
-    { need: 900_000_000_000,  desc: '광역전철 8량 · 전북 지역' },
+    { need: 900_000_000_000,  desc: '전북 지역' },
     { need: 1_300_000_000_000, desc: '북한 평북·자강 · 강원·함남 지역' },
     { need: 1_800_000_000_000, desc: '광주·전남 지역' },
     { need: 2_400_000_000_000, desc: '북한 함북·양강 지역' },
@@ -138,7 +133,7 @@ const CFG = {
   // 필요한 레벨(1부터). 열차는 '종류:등급'
   gate: {
     train: { 'local:0': 1, 'local:1': 3, 'local:2': 6, 'general:0': 6, 'general:1': 7, 'general:2': 9, 'general:3': 13,
-             'metro:0': 1, 'metro:1': 7, 'metro:2': 15, 'ktx:0': 9, 'ktx:1': 10, 'ktx:2': 11, 'ktx:3': 22,
+             'ktx:0': 9, 'ktx:1': 10, 'ktx:2': 11, 'ktx:3': 22,
              'cn_local:0': 19, 'cn_local:1': 20, 'cn_local:2': 22,
              'cn_hs:0': 19, 'cn_hs:1': 20, 'cn_hs:2': 22, 'cn_hs:3': 25,
              'jp_local:0': 23, 'jp_local:1': 24, 'jp_local:2': 26, 'jp_ltd:0': 23, 'jp_ltd:1': 24, 'jp_ltd:2': 25, 'jp_ltd:3': 26,
@@ -265,6 +260,8 @@ for (const l of lines) {
     const regions = [...new Set([A.region, B.region])];
     const region = regions.reduce((x, y) => ((CFG.gate.region[y] || 1) > (CFG.gate.region[x] || 1) ? y : x));
     const sec = { id: `${l.id}|${e.a}|${e.b}`, line: l, region, regions, edges: [e], km: e.km, name: `${A.name}–${B.name}` };
+    const k = l.edges.indexOf(e), seq = l.src?.[k]; // 역 정리(v0.78) 전 원래 역 순서: 예전 저장 옮기기용
+    if (seq) sec.src = seq.slice(1).map((b, i) => `${l.id}|${seq[i]}|${b}`);
     e.secs = [sec]; secById.set(sec.id, sec); sections.push(sec); l.sections.push(sec);
   }
 }
@@ -299,7 +296,6 @@ const G = freshState();
 function levelGap(lv) { const L = CFG.levels, a = L[lv - 1]?.need ?? 0, b = L[lv]?.need ?? a + (a - (L[lv - 2]?.need ?? 0)) * 1.3; return Math.max(1, b - a); } // 마지막 레벨은 앞 간격 × 1.3
 const priceMul = (lv, exp, max = Infinity) => Math.min(max, Math.max(1, Math.pow(levelGap(lv) / levelGap(1), exp)));
 const infMul = region => priceMul(CFG.gate.region[region] || 1, CFG.price.infExp) * (CFG.price.regionMul[region.split('_')[0]] || 1);
-if (globalThis.RAIL_LITE) delete CFG.kinds.metro; // 시험판(lite.html): 광역열차 없음
 // 열차 값·등급 올리는 값: 그 등급이 열리는 레벨의 배율(처음 값은 basePrice·baseUpgrade로 남김)
 for (const [k, K] of Object.entries(CFG.kinds)) {
   if (K.basePrice == null) K.basePrice = K.price;
@@ -1540,11 +1536,17 @@ function migrateKinds(o) {
   }
   o.kindsVer = 2;
 }
+const stRoot = id => { let s = stations[id]; while (s && s.into != null) { id = s.into; s = stations[id]; } return id; }; // 합쳐진 역 → 남은 역(v0.78)
+// 합친 선로: 예전 선로 id → 지금 선로 id(v0.74 동해선, v0.77 이어지는 선로)
+const LINE_MERGED = { donghae_s: 'donghae', donghae_n: 'donghae', // v0.77: 끝과 끝이 이어지는 선로를 하나로
+      gyeongjeon_e: 'gyeongjeon', gyeongjeon_m: 'gyeongjeon', gyeongjeon_w: 'gyeongjeon', bujeon: 'donghae', samcheok: 'donghae',
+      pyongbu: 'gyeongui', pyongui: 'gyeongui', gyeongwon_nk: 'gyeongwon', gangwon_n: 'gyeongwon', donghae_nk: 'donghae_bukbu', geumgang: 'donghae_bukbu',
+      dongseo: 'gyeongchun', jp_tokaido_s: 'jp_tokaido_sanyo_s', jp_sanyo_s: 'jp_tokaido_sanyo_s', jp_tohoku_s: 'jp_tohoku_hokkaido_s', jp_hokkaido_s: 'jp_tohoku_hokkaido_s' };
 function deserialize(s) {
   const o = JSON.parse(s);
   migrateKinds(o);
   // 통근 열차는 한국에만: 예전 저장의 일본 통근전철·중국 도시간 동차는 그 나라 보통 열차(가장 낮은 등급)로
-  { const gone = { jp_metro: 'jp_local', cn_intercity: 'cn_local' }, fix = t => { if (gone[t.kind]) { t.kind = gone[t.kind]; t.lvl = 0; delete t.no; delete t.paid; } };
+  { const gone = { jp_metro: 'jp_local', cn_intercity: 'cn_local', metro: 'local' }, fix = t => { if (gone[t.kind]) { if (t.kind === 'metro') o.money += t.paid || 0; /* v0.78 광역열차 없앰: 산 값은 돌려주고 비둘기호로 */ t.kind = gone[t.kind]; t.lvl = 0; delete t.no; delete t.paid; } };
     o.trains.forEach(fix); o.depot.forEach(fix); for (const r of o.routes) if (gone[r.kind]) r.kind = gone[r.kind]; }
   // 누적 수입이 없는 예전 저장: 남아 있는 결산 기록으로 어림
   const estRev = (o.history || []).reduce((a, h) => a + (h.revenue || 0), 0) + (o.mon?.revenue || 0);
@@ -1552,6 +1554,15 @@ function deserialize(s) {
     ownedSecs: new Set(o.ownedSecs || []), ownedSt: new Set(o.ownedSt || []),
     nextRouteNo: o.nextRouteNo, nextTrainId: o.nextTrainId, history: o.history || [], t: CFG.dayStartMin, today: newToday(), waiting: new Map(), tunnel: o.tunnel || null, licenses: new Set(o.licenses || []), stDev: o.stDev || {} });
   G.mon = o.mon || newMonth();
+  // v0.78 역 정리: 합쳐진 역(into)을 가졌으면 남은 역을 줌(이미 가졌으면 합쳐진 역값을 돌려줌)
+  for (const id of [...G.ownedSt]) { const s = stations[id]; if (s?.into == null) continue;
+    G.ownedSt.delete(id); const k = stRoot(id); if (G.ownedSt.has(k)) G.money += stationPrice({ ...s, ...(s.was || {}) }); else G.ownedSt.add(k); }
+  // v0.78 역 정리: 예전 구간(노선|역|역)은 그것들이 모두 들어간 새 구간(src)을 다 가졌을 때만 새 구간으로, 나머지는 값을 돌려줌(아래)
+  { const fix = id => id.replace(/^([a-z_]+)(?=[|@])/, m => LINE_MERGED[m] || m);
+    const own = new Set([...G.ownedSecs].map(fix)), used = new Set(), out = new Set();
+    for (const sc of sections) { if (!sc.src) continue; const ids = sc.src;
+      if (ids.every(x => own.has(x) || own.has(x.replace(/\|(\d+)\|(\d+)$/, '|$2|$1')))) { out.add(sc.id); ids.forEach(x => { used.add(x); used.add(x.replace(/\|(\d+)\|(\d+)$/, '|$2|$1')); }); } }
+    G.ownedSecs = new Set([...[...own].filter(x => !used.has(x)), ...out]); }
   // 지운 선로의 역(gone)·선로: 가진 역은 역값을 돌려주고 지움, 없는 선로 id는 버림(v0.75: 광주선)
   for (const id of [...G.ownedSt]) if (stations[id]?.gone) { G.ownedSt.delete(id); G.money += stationPrice({ ...stations[id], ...(stations[id].was || {}) }); }
   // 없어진 선로 구간: 같은 두 역을 잇는 선로가 다른 노선에 있으면 그쪽으로 옮기고(v0.76: 경북선 김천–점촌 → 중부내륙선), 아니면 값을 돌려줌
@@ -1570,10 +1581,7 @@ function deserialize(s) {
       return [];
     })); }
   // 합친 선로(v0.74: 동해선(부산~포항)+동해선(포항~삼척) → 동해선): 산 선로·개량을 새 선로 id로(개량은 둘 중 높은 쪽)
-  { const MERGED = { donghae_s: 'donghae', donghae_n: 'donghae', // v0.77: 끝과 끝이 이어지는 선로를 하나로
-      gyeongjeon_e: 'gyeongjeon', gyeongjeon_m: 'gyeongjeon', gyeongjeon_w: 'gyeongjeon', bujeon: 'donghae', samcheok: 'donghae',
-      pyongbu: 'gyeongui', pyongui: 'gyeongui', gyeongwon_nk: 'gyeongwon', gangwon_n: 'gyeongwon', donghae_nk: 'donghae_bukbu', geumgang: 'donghae_bukbu',
-      dongseo: 'gyeongchun', jp_tokaido_s: 'jp_tokaido_sanyo_s', jp_sanyo_s: 'jp_tokaido_sanyo_s', jp_tohoku_s: 'jp_tohoku_hokkaido_s', jp_hokkaido_s: 'jp_tohoku_hokkaido_s' }, fix = id => id.replace(/^([a-z_]+)(?=[|@])/, m => MERGED[m] || m);
+  { const MERGED = LINE_MERGED, fix = id => id.replace(/^([a-z_]+)(?=[|@])/, m => MERGED[m] || m);
     G.ownedSecs = new Set([...G.ownedSecs].map(fix));
     for (const [a, b] of Object.entries(MERGED)) {
       const u = G.lineUp[a]; if (!u) continue; delete G.lineUp[a];
@@ -1606,7 +1614,10 @@ function deserialize(s) {
     for (const r of G.unlocked) { const lc = licenseOf(r); if (lc) G.licenses.add(lc); }
     for (const t of [...(o.trains || []), ...(o.depot || [])]) { const c = CFG.kinds[t.kind]?.country; if (CFG.license[c]) G.licenses.add(c); } }
   G.routes = [];
-  for (const r of o.routes) { const legs = buildLegs(r.kind, r.stops); if (legs) G.routes.push({ ...r, legs }); }
+  for (const r of o.routes) {
+    // v0.78 역 정리: 합쳐진 역은 남은 역으로, 빠진 역은 정차역에서 뺌
+    const stops = r.stops.map(stRoot).filter((id, i, a) => stations[id] && !stations[id].gone && id !== a[i - 1]);
+    const legs = stops.length >= 2 && buildLegs(r.kind, stops); if (legs) G.routes.push({ ...r, stops, legs }); }
   // 노선 슬롯이 생기기 전 저장: 이미 있는 노선이 들어가도록 모자란 만큼 슬롯을 줌
   // 예전에 돈 주고 산 노선 자리(v0.67~0.70) → 그만큼 선로 등급으로(복선 이상인 선로만)
   for (const [id, k] of Object.entries(o.lineSlots || {})) {

@@ -528,6 +528,7 @@ def main():
     marks = [{'name': '울릉도', 'lon': 130.9050, 'lat': 37.4850, 'region': 'gyeongbuk_e'}, {'name': '독도', 'lon': 131.8671, 'lat': 37.2417, 'region': 'gyeongbuk_e'}]  # 지도에 늘 이름을 보여 줄 섬
     data = {'stations': stations, 'lines': lines_out, 'regions': regions, 'land': land, 'marks': marks,
             'source': '한국철도공사 역별 승하차 현황(2025), KTX 역별 승하차(2023), 선로 © OpenStreetMap 기여자(ODbL), 북한 도 경계 geoBoundaries(WFP·OCHA ROAP, CC BY 3.0 IGO), 북한 승차는 인구로 추정, 일본 역별 승하차 국토교통성 국토수치정보(S12-24)·노선 N02-24, 일본 도 경계 geoBoundaries(OSM, ODbL), 중국 성 경계 geoBoundaries(Public Domain), 중국 승차는 도시 인구로 추정·노선은 직선'}
+    import slim_data; slim_data.slim(data, log=lambda m: print(m, file=sys.stderr))  # 간이역·가까운 역 정리(v0.78)
     with open(OUT, 'w', encoding='utf-8') as f:
         f.write('window.GAME_DATA = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
     print(f'→ {OUT} ({os.path.getsize(OUT):,} bytes)', file=sys.stderr)
