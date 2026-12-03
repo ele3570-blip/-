@@ -1,8 +1,8 @@
 import { STATIONS, SEGMENTS, REGIONS, station } from '../src/core/data'
 
-test('역 27개, 구간 27개, 사업권 10개', () => {
+test('역 27개, 구간 26개, 사업권 10개', () => {
   expect(STATIONS).toHaveLength(27)
-  expect(SEGMENTS).toHaveLength(27)
+  expect(SEGMENTS).toHaveLength(26)
   expect(REGIONS).toHaveLength(10)
 })
 test('모든 구간의 양 끝이 있는 역이다', () => {

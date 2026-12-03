@@ -48,7 +48,7 @@ const SEGMENT_PAIRS = [
   'seoul-daejeon', 'daejeon-gwangju', 'daejeon-daegu', 'daegu-busan', 'gwangju-jeju',
   'seoul-pyongyang', 'pyongyang-sinuiju', 'seoul-wonsan', 'wonsan-chongjin',
   'busan-fukuoka', 'fukuoka-hiroshima', 'hiroshima-osaka', 'osaka-nagoya', 'nagoya-tokyo', 'tokyo-sendai', 'sendai-sapporo',
-  'sinuiju-shenyang', 'shenyang-beijing', 'shenyang-harbin', 'beijing-shanghai', 'beijing-wuhan', 'wuhan-shanghai',
+  'sinuiju-shenyang', 'shenyang-beijing', 'shenyang-harbin', 'beijing-shanghai', 'wuhan-shanghai',
   'wuhan-guangzhou', 'beijing-xian', 'xian-chengdu', 'chengdu-kunming', 'beijing-ulaanbaatar',
 ]
 export const SEGMENTS: SegmentDef[] = SEGMENT_PAIRS.map(id => {
