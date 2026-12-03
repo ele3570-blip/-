@@ -1,0 +1,154 @@
+import { newGame } from '../src/core/state'
+import {
+  sendTrain, setRoute, currentFuel, arriveIfDue, fastArrive, instantRefuel, attachCar, detachCar,
+  assembleTrain, trainPosition, fuelCapacityKm, maxCars,
+} from '../src/core/trains'
+
+const MIN = 60_000
+const KOREA = ['seoul-daejeon', 'daejeon-daegu', 'daegu-busan']
+function ready() {
+  const s = newGame(0, 1)
+  expect(setRoute(s, 1, KOREA, 0)).toEqual({ ok: true })
+  return s
+}
+
+test('증기 기관차 서울→부산(대전·대구 경유) 10분 ±1분', () => {
+  const s = ready()
+  expect(sendTrain(s, 1, 'busan', 0)).toEqual({ ok: true })
+  const min = s.trains[0].trip!.arriveAt / MIN
+  expect(min).toBeGreaterThan(9)
+  expect(min).toBeLessThan(11)
+  expect(s.trains[0].trip!.path).toEqual(['seoul', 'daejeon', 'daegu', 'busan'])
+})
+test('출발하면 거리만큼 연료가 줄어든다', () => {
+  const s = ready()
+  sendTrain(s, 1, 'busan', 0)
+  const t = s.trains[0]
+  expect(t.fuelKm).toBeCloseTo(600 - t.trip!.km, 5)
+})
+test('연료 모자라면 notEnoughFuel, 상태 그대로', () => {
+  const s = ready()
+  s.trains[0].fuelKm = 100
+  s.stations = { daegu: s.stations.daegu, busan: s.stations.busan } // 서울을 내 역에서 빼서 충전 안 되게
+  const before = structuredClone(s)
+  expect(sendTrain(s, 1, 'busan', 0)).toEqual({ ok: false, reason: 'notEnoughFuel' })
+  expect(s).toEqual(before)
+})
+test('노선 밖 목적지면 notInRoute, 사지 않은 역이 목적지면 destNotOwned', () => {
+  const s = ready()
+  expect(sendTrain(s, 1, 'tokyo', 0)).toEqual({ ok: false, reason: 'notInRoute' })
+  expect(sendTrain(s, 1, 'daejeon', 0)).toEqual({ ok: false, reason: 'destNotOwned' })
+})
+test('달리는 중 다시 보내기·노선 변경은 trainMoving', () => {
+  const s = ready()
+  sendTrain(s, 1, 'busan', 0)
+  expect(sendTrain(s, 1, 'daegu', MIN)).toEqual({ ok: false, reason: 'trainMoving' })
+  expect(setRoute(s, 1, ['seoul-daejeon'], MIN)).toEqual({ ok: false, reason: 'trainMoving' })
+})
+test('도착 시각이 되면 도착역에 선다', () => {
+  const s = ready()
+  sendTrain(s, 1, 'busan', 0)
+  const t = s.trains[0]
+  const at = t.trip!.arriveAt
+  expect(arriveIfDue(s, t, at - 1)).toBe(false)
+  expect(arriveIfDue(s, t, at)).toBe(true)
+  expect(t.at).toBe('busan')
+  expect(t.trip).toBeNull()
+  expect(t.fuelUpdatedAt).toBe(at)
+})
+test('내 역에서 5분 서 있으면 빈 연료통 절반', () => {
+  const s = ready()
+  const t = s.trains[0]
+  t.fuelKm = 0
+  expect(currentFuel(s, t, 5 * MIN)).toBeCloseTo(300, 5)
+  expect(currentFuel(s, t, 60 * MIN)).toBe(600)
+})
+test('정비소가 있으면 두 배 빨리 찬다', () => {
+  const s = ready()
+  s.stations.seoul.facilities.push('garage')
+  s.trains[0].fuelKm = 0
+  expect(currentFuel(s, s.trains[0], 5 * MIN)).toBe(600)
+})
+test('사지 않은 역에서는 충전되지 않는다', () => {
+  const s = ready()
+  const t = s.trains[0]
+  t.at = 'daejeon'; t.fuelKm = 10
+  expect(currentFuel(s, t, 60 * MIN)).toBe(10)
+})
+test('달리는 중에는 충전되지 않는다', () => {
+  const s = ready()
+  sendTrain(s, 1, 'busan', 0)
+  const t = s.trains[0]
+  expect(currentFuel(s, t, 5 * MIN)).toBe(t.fuelKm)
+})
+test('연료차를 붙이면 용량 +400, 종류가 다르면 fuelTypeMismatch', () => {
+  const s = ready()
+  s.trains[0].cars.pop()
+  s.inventory.fuelCars.push('steam', 'diesel')
+  expect(attachCar(s, 1, 'fuel', 'diesel', 0)).toEqual({ ok: false, reason: 'fuelTypeMismatch' })
+  expect(attachCar(s, 1, 'fuel', 'steam', 0)).toEqual({ ok: true })
+  expect(fuelCapacityKm(s.trains[0])).toBe(1000)
+  expect(s.inventory.fuelCars).toEqual(['diesel'])
+})
+test('칸이 꽉 차면 tooManyCars, 창고에 없으면 noCarInInventory', () => {
+  const s = ready()
+  expect(attachCar(s, 1, 'passenger', undefined, 0)).toEqual({ ok: false, reason: 'noCarInInventory' })
+  s.inventory.passengerCars = 1
+  expect(attachCar(s, 1, 'passenger', undefined, 0)).toEqual({ ok: false, reason: 'tooManyCars' })
+  s.trains[0].upgrades.pull = 1
+  expect(maxCars(s.trains[0])).toBe(4)
+  expect(attachCar(s, 1, 'passenger', undefined, 0)).toEqual({ ok: true })
+})
+test('짐이 실린 칸은 뗄 수 없다(carNotEmpty), 빈 칸은 창고로', () => {
+  const s = ready()
+  s.jobs.push({ id: 9, kind: 'cargo', from: 'seoul', to: 'busan', baseReward: 10, carriers: [1], at: { train: 1 } })
+  expect(detachCar(s, 1, 2, 0)).toEqual({ ok: false, reason: 'carNotEmpty' })
+  expect(detachCar(s, 1, 0, 0)).toEqual({ ok: true })
+  expect(s.inventory.passengerCars).toBe(1)
+})
+test('보유 기관차로 내 역에서 새 기차 조립', () => {
+  const s = ready()
+  expect(assembleTrain(s, 'diesel', 'seoul', 0)).toEqual({ ok: false, reason: 'noLocomotive' })
+  s.inventory.locomotives.push('diesel')
+  expect(assembleTrain(s, 'diesel', 'daejeon', 0)).toEqual({ ok: false, reason: 'stationNotOwned' })
+  expect(assembleTrain(s, 'diesel', 'busan', 0)).toEqual({ ok: true })
+  const t = s.trains[1]
+  expect(t).toMatchObject({ id: 2, type: 'diesel', at: 'busan', fuelKm: 900, cars: [], route: [] })
+  expect(s.inventory.locomotives).toEqual([])
+  expect(s.nextTrainId).toBe(3)
+})
+test('빠른 도착: 남은 12분 → 티켓 3, 즉시 도착', () => {
+  const s = ready()
+  s.trains[0].upgrades.speed = 0
+  sendTrain(s, 1, 'busan', 0)
+  s.trains[0].trip!.arriveAt = 12 * MIN
+  expect(fastArrive(s, 1, 0)).toEqual({ ok: true })
+  expect(s.tickets).toBe(2)
+  expect(s.trains[0].at).toBe('busan')
+  expect(s.trains[0].trip).toBeNull()
+})
+test('티켓이 모자라면 빠른 도착 notEnoughTickets', () => {
+  const s = ready()
+  sendTrain(s, 1, 'busan', 0)
+  s.tickets = 0
+  expect(fastArrive(s, 1, 0)).toEqual({ ok: false, reason: 'notEnoughTickets' })
+})
+test('즉시 충전: 내 역에서 티켓 1, 사지 않은 역이면 notAtOwnedStation', () => {
+  const s = ready()
+  s.trains[0].fuelKm = 0
+  expect(instantRefuel(s, 1, 0)).toEqual({ ok: true })
+  expect(s.trains[0].fuelKm).toBe(600)
+  expect(s.tickets).toBe(4)
+  expect(instantRefuel(s, 1, 0)).toEqual({ ok: false, reason: 'fuelFull' })
+  s.trains[0].at = 'daejeon'; s.trains[0].fuelKm = 0
+  expect(instantRefuel(s, 1, 0)).toEqual({ ok: false, reason: 'notAtOwnedStation' })
+})
+test('기차 위치는 경로를 거리 비율로 보간한다', () => {
+  const s = ready()
+  sendTrain(s, 1, 'daegu', 0)
+  const t = s.trains[0]
+  expect(trainPosition(t, 0)).toEqual({ lat: 37.57, lon: 126.98 })
+  expect(trainPosition(t, t.trip!.arriveAt)).toEqual({ lat: 35.87, lon: 128.6 })
+  const mid = trainPosition(t, t.trip!.arriveAt / 2)
+  expect(mid.lat).toBeLessThan(37.57); expect(mid.lat).toBeGreaterThan(35.87)
+})
