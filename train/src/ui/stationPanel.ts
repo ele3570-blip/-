@@ -19,7 +19,12 @@ export function renderStation(c: UICtx, id: StationId): string {
   }
   const jobs = jobsAt(s, id)
   h += `<p>${T.station.owned} · ${T.station.level} ${own.level}/${CFG.stationMaxLevel} · ${T.station.storage} ${jobs.length}/${storageCapacity(s, id)}</p>`
-  if (own.level < CFG.stationMaxLevel) h += c.a.btn(`${T.station.upgrade} (● ${num(stationUpgradePrice(own.level))})`, () => c.act(g => upgradeStation(g, id)))
+  if (own.level < CFG.stationMaxLevel) {
+    // 올리면 무엇이 늘어나는지 미리 보여 준다
+    const extra = storageCapacity(s, id) - CFG.storageSlots(own.level)
+    h += `<p class="muted">${T.station.nextLevel}: ${T.station.storage} ${storageCapacity(s, id)} → ${CFG.storageSlots(own.level + 1) + extra}, ${T.station.facilities} ${CFG.facilitySlots(own.level)} → ${CFG.facilitySlots(own.level + 1)}</p>`
+    h += c.a.btn(`${T.station.upgrade} (● ${num(stationUpgradePrice(own.level))})`, () => c.act(g => upgradeStation(g, id)))
+  }
   h += `<h3>${T.station.facilities} ${own.facilities.length}/${CFG.facilitySlots(own.level)}</h3><ul>`
   for (const f of own.facilities) h += `<li><b>${T.facility[f]}</b> <span class="muted">${T.facilityDesc[f]}</span></li>`
   h += '</ul>'

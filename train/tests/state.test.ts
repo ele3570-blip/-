@@ -73,5 +73,15 @@ test('예전 저장: 노선 없이 생겨 환승으로 잘못 붙은 일감은 �
   s.jobs.push({ id: 1, kind: 'passenger', from: 'seoul', to: 'daegu', baseReward: 10, transfer: true, at: { station: 'seoul' } })
   const g = deserialize(JSON.stringify(s), 0)
   expect(g.jobs[0].transfer).toBe(false)
-  expect(g.jobRule).toBe(2)
+  expect(g.jobRule).toBe(3)
+})
+test('규칙 2 저장: 지금 노선으로 한 번에 갈 수 있는 환승 표시 일감은 고쳐지고, 정말 환승인 것은 남는다', () => {
+  const s = newGame(0, 1) as unknown as Record<string, any>
+  s.jobRule = 2
+  s.trains[0].route = ['seoul-daejeon', 'daejeon-daegu']
+  s.stations.gwangju = { level: 1, facilities: [] }
+  s.jobs.push({ id: 1, kind: 'passenger', from: 'daegu', to: 'seoul', baseReward: 10, transfer: true, at: { station: 'daegu' } })
+  s.jobs.push({ id: 2, kind: 'passenger', from: 'daegu', to: 'gwangju', baseReward: 10, transfer: true, at: { station: 'daegu' } })
+  const g = deserialize(JSON.stringify(s), 0)
+  expect(g.jobs.map(j => j.transfer)).toEqual([false, true])
 })

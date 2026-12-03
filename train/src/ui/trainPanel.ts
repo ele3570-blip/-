@@ -63,7 +63,7 @@ export function renderTrain(c: UICtx, id: number): string {
     if (t.at in s.stations) h += c.a.btn(`${T.train.refuel} (🎫 ${CFG.instantRefuelTickets})`, () => c.act((g, n) => instantRefuel(g, id, n)), { disabled: fuel >= cap })
   }
 
-  h += `<h3>${T.train.cars} ${t.cars.length}/${maxCars(t)}</h3><div class="cars">`
+  h += `<h3>${T.train.cars} ${t.cars.length}/${maxCars(t)}</h3><p class="muted">${T.train.carsHelp}</p><div class="cars">`
   t.cars.forEach((car, i) => {
     h += `<span class="car ${car.kind}">${T.car[car.kind]}${t.trip ? '' : c.a.btn('×', () => c.act((g, n) => detachCar(g, id, i, n)))}</span>`
   })

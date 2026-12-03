@@ -48,7 +48,7 @@ export interface GameState {
   tracks: Record<string, number>; trains: Train[]; jobs: Job[]; inventory: Inventory
   nextSpawnAt: Record<StationId, number>
   missions: { day: string; daily: DailyMission[]; achievements: string[]; stats: Stats }
-  /** 환승 일감 판정 규칙 버전. 2부터 '출발역을 지나는 노선이 없으면 환승 아님'. 예전 저장에는 없다. */
+  /** 환승 일감 판정 규칙 버전(지금 3). 예전 저장에는 없다. 낮으면 불러올 때 한 번 다시 판정한다. */
   jobRule?: number
 }
 export type Result = { ok: true } | { ok: false; reason: string }
