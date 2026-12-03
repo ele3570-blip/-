@@ -92,6 +92,7 @@ function fitStations(ss, pad = 80) {
   cam.z = Math.max(0.6, Math.min(40, Math.min((W - pad * 2) / Math.max(5, x1 - x0), (H - pad * 2 - 80) / Math.max(5, y1 - y0))));
 }
 const land = S.D.land.map(ring => ring.map(([lon, lat]) => S.toKm(lon, lat)));
+const foreign = (S.D.foreign || []).map(c => ({ name: c.name, label: S.toKm(...c.label), rings: c.rings.map(ring => ring.map(([lon, lat]) => S.toKm(lon, lat))) }));
 // 선로 종류 색: 고속선 파랑, 전철 일반선 초록, 비전철 일반선 갈색 점선
 const TRACK = {
   hs: { name: '고속선', color: '#2563eb', dash: [] },
@@ -244,6 +245,13 @@ function trainScreen(t) {
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#dfe9f3'; ctx.fillRect(0, 0, W, H);
+  // 이웃 나라(러시아·몽골 등): 게임에 안 들어가는 땅. 바다와 구분되게 옅은 베이지
+  ctx.fillStyle = '#ece9e2'; ctx.strokeStyle = '#d4cfc4'; ctx.lineWidth = 1;
+  for (const c of foreign) for (const ring of c.rings) {
+    ctx.beginPath();
+    ring.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)));
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
   // 땅(지역에 안 속한 곳: 제주 등)
   ctx.fillStyle = '#eef1f4'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
   for (const ring of land) {
@@ -293,6 +301,10 @@ function draw() {
     }
     ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
+  // 이웃 나라 이름(흐리게): 게임 지역이 아님을 알 수 있게
+  ctx.font = '600 13px "Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#a8a29e';
+  for (const c of foreign) { const X = sx(c.label[0]), Y = sy(c.label[1]); if (X > -60 && Y > -20 && X < W + 60 && Y < H + 20) ctx.fillText(c.name, X, Y); }
+  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   // 늘 보이는 섬(독도): 작게 축소해도 점과 이름이 보이게
   for (const m of S.D.marks || []) {
     const [kx, ky] = S.toKm(m.lon, m.lat), X = sx(kx), Y = sy(ky);
@@ -1715,7 +1727,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.91'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.92'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });

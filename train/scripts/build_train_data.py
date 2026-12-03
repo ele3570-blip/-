@@ -530,8 +530,12 @@ def main():
         print(f"  {r['name']}: 역 {len(ss)}, 하루 승차 {sum(s['on'] for s in ss):,}", file=sys.stderr)
 
     marks = [{'name': '울릉도', 'lon': 130.9050, 'lat': 37.4850, 'region': 'gyeongbuk_e'}, {'name': '독도', 'lon': 131.8671, 'lat': 37.2417, 'region': 'gyeongbuk_e'}]  # 지도에 늘 이름을 보여 줄 섬
-    data = {'stations': stations, 'lines': lines_out, 'regions': regions, 'land': land, 'marks': marks,
-            'source': '한국철도공사 역별 승하차 현황(2025), KTX 역별 승하차(2023), 선로 © OpenStreetMap 기여자(ODbL), 북한 도 경계 geoBoundaries(WFP·OCHA ROAP, CC BY 3.0 IGO), 북한 승차는 인구로 추정, 일본 역별 승하차 국토교통성 국토수치정보(S12-24)·노선 N02-24, 일본 도 경계 geoBoundaries(OSM, ODbL), 중국 성 경계 Natural Earth(Public Domain), 중국 승차는 도시 인구로 추정·노선은 직선'}
+    # 이웃 나라(러시아·몽골·대만 등): 게임 지역은 아니지만 바다와 구분되게 땅으로 그림(Natural Earth 1:50m, 잘라서 단순화)
+    foreign = json.load(open(os.path.join(RAW, 'neighbors.json'), encoding='utf-8'))['countries']
+    for c in foreign:  # 이름 자리: 러시아는 극동(한국 가까이)에 보이게
+        c['label'] = {'RUS': [134.0, 47.5], 'MNG': [107.0, 46.0]}.get(c['id'], c['label'])
+    data = {'stations': stations, 'lines': lines_out, 'regions': regions, 'land': land, 'marks': marks, 'foreign': foreign,
+            'source': '한국철도공사 역별 승하차 현황(2025), KTX 역별 승하차(2023), 선로 © OpenStreetMap 기여자(ODbL), 북한 도 경계 geoBoundaries(WFP·OCHA ROAP, CC BY 3.0 IGO), 북한 승차는 인구로 추정, 일본 역별 승하차 국토교통성 국토수치정보(S12-24)·노선 N02-24, 일본 도 경계 geoBoundaries(OSM, ODbL), 중국 성 경계·이웃 나라 Natural Earth(Public Domain), 중국 승차는 도시 인구로 추정·노선은 직선'}
     import slim_data; slim_data.slim(data, log=lambda m: print(m, file=sys.stderr))  # 간이역·가까운 역 정리(v0.78)
     with open(OUT, 'w', encoding='utf-8') as f:
         f.write('window.GAME_DATA = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')

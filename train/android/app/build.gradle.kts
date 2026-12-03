@@ -16,8 +16,8 @@ android {
         applicationId = "kr.railgame.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 91
-        versionName = "0.91"
+        versionCode = 92
+        versionName = "0.92"
     }
     signingConfigs {
         if (ksProps.isNotEmpty()) create("release") {
