@@ -1804,8 +1804,9 @@ function endDay() {
 }
 
 // ───────────────────────── 저장: 칸 3개 + 백업 ─────────────────────────
-const SLOTS = 3, META_KEY = 'korea-rail-meta';
-const slotKey = n => `korea-rail-slot-${n}`;
+const LITE = !!window.RAIL_LITE; // 시험판(간이역·광역열차 없음, lite.html): 저장 칸을 따로 씀
+const SLOTS = 3, META_KEY = LITE ? 'korea-rail-lite-meta' : 'korea-rail-meta';
+const slotKey = n => LITE ? `korea-rail-lite-slot-${n}` : `korea-rail-slot-${n}`;
 let curSlot = null; // 지금 하고 있는 저장 칸(홈에서 고르기 전엔 없음)
 const store = {
   get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -1824,6 +1825,7 @@ function save() {
 }
 // 예전 저장(한 칸) → 1번 칸으로 옮김
 (function migrate() {
+  if (LITE) return; // 시험판은 예전 저장을 가져오지 않음
   const old = store.get(S.SAVE_KEY);
   if (!old || store.get(slotKey(1))) return;
   try { S.deserialize(old); curSlot = 1; save(); curSlot = null; store.del(S.SAVE_KEY); } catch (e) { /* 깨진 저장 */ }

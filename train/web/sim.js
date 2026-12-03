@@ -299,6 +299,7 @@ const G = freshState();
 function levelGap(lv) { const L = CFG.levels, a = L[lv - 1]?.need ?? 0, b = L[lv]?.need ?? a + (a - (L[lv - 2]?.need ?? 0)) * 1.3; return Math.max(1, b - a); } // 마지막 레벨은 앞 간격 × 1.3
 const priceMul = (lv, exp, max = Infinity) => Math.min(max, Math.max(1, Math.pow(levelGap(lv) / levelGap(1), exp)));
 const infMul = region => priceMul(CFG.gate.region[region] || 1, CFG.price.infExp) * (CFG.price.regionMul[region.split('_')[0]] || 1);
+if (globalThis.RAIL_LITE) delete CFG.kinds.metro; // 시험판(lite.html): 광역열차 없음
 // 열차 값·등급 올리는 값: 그 등급이 열리는 레벨의 배율(처음 값은 basePrice·baseUpgrade로 남김)
 for (const [k, K] of Object.entries(CFG.kinds)) {
   if (K.basePrice == null) K.basePrice = K.price;
