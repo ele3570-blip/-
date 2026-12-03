@@ -34,6 +34,10 @@
       .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .item { border: 1px solid #eef0f3; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
       table { border-collapse: collapse; width: 100%; } td, th { padding: 4px 6px; border-bottom: 1px solid #eef0f3; text-align: left; font-size: 13px; }
       .row { margin: 4px 0; }
+      .swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; } .swatches .muted { margin-right: 4px; }
+      button.swatch { width: 28px; height: 28px; min-width: 28px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #0003; margin: 0; }
+      button.swatch.on { box-shadow: 0 0 0 3px #2b3a55; }
+      .newgame { text-align: center; } .newgame p { margin: 12px 0; }
       .trains td { padding: 6px 4px; vertical-align: middle; border-bottom: 1px solid #eef0f3; } .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
       #toast { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); background: #2b3a55; color: #fff; padding: 8px 16px; border-radius: 20px; opacity: 0; transition: opacity .2s; pointer-events: none; }
       #toast.show { opacity: 1; }

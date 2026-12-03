@@ -4,7 +4,7 @@ import { segmentBetween } from '../core/graph'
 import { locoUpgradePrice, upgradeLocomotive } from '../core/economy'
 import { jobsAt, jobsOn, loadJob, unloadJob } from '../core/jobs'
 import {
-  attachCar, currentFuel, detachCar, fastArrive, fastArriveCost, findTrain, fuelCapacityKm, fuelPerKm, instantRefuel, maxCars, sendAlong, setRoute, speedKmPerMin,
+  attachCar, currentFuel, detachCar, fastArrive, fastArriveCost, findTrain, fuelCapacityKm, fuelPerKm, instantRefuel, maxCars, sendAlong, setRoute, speedKmPerMin, routeColor, setRouteColor,
 } from '../core/trains'
 import { CFG } from '../core/config'
 import type { LocoStat } from '../core/types'
@@ -19,7 +19,7 @@ export function renderTrain(c: UICtx, id: number): string {
   if (!t) return ''
   const now = c.now()
   const fuel = currentFuel(s, t, now), cap = fuelCapacityKm(t)
-  let h = `<h2>${T.trainType[t.type]} #${t.id}</h2>`
+  let h = `<h2><span class="dot" style="background:${hex(routeColor(t))}"></span>${T.trainType[t.type]} #${t.id}</h2>`
   h += `<div class="bar"><div style="width:${Math.round((fuel / cap) * 100)}%"></div></div><p class="muted">${T.train.fuel} ${num(fuel)} / ${num(cap)} km</p>`
 
   if (c.sel.editRouteOf === id) {
@@ -41,6 +41,7 @@ export function renderTrain(c: UICtx, id: number): string {
   } else {
     h += `<p>${T.train.parkedAt}: <b>${esc(station(t.at).name)}</b></p>`
     h += `<p class="muted">${T.train.route}: ${t.route.length ? t.route.map(routeName).join(', ') : T.train.noRoute}</p>`
+    h += `<div class="swatches"><span class="muted">${T.train.routeColor}</span>${CFG.routeColors.map(col => c.a.btn('', () => c.act(g => setRouteColor(g, id, col)), { cls: `swatch${col === routeColor(t) ? ' on' : ''}`, style: `background:${hex(col)}`, title: T.train.routeColor })).join('')}</div>`
     if (c.sel.pickDestFor === id) {
       const pp = c.sel.pickPath ?? [t.at]
       let km = 0
@@ -103,3 +104,5 @@ export function routeName(segId: string): string {
   const seg = segment(segId)
   return `${station(seg.a).name}–${station(seg.b).name}`
 }
+
+export const hex = (n: number) => '#' + n.toString(16).padStart(6, '0')

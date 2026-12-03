@@ -28,6 +28,8 @@ export interface Train {
   cars: Car[]; route: string[]; at: StationId; trip: Trip | null; fuelKm: number; fuelUpdatedAt: number
   /** 마지막으로 들어온 직전 역. 서 있을 때 그 방향을 보게 그린다. 한 번도 달리지 않았으면 없다. */
   cameFrom?: StationId
+  /** 노선 색(CFG.routeColors 중 하나). 없으면 기차 번호로 정한다 */
+  color?: number
 }
 export interface StationState { level: number; facilities: FacilityType[] }
 export interface Stats {

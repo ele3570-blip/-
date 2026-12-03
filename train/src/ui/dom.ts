@@ -3,10 +3,11 @@ export class Actions {
   private fns = new Map<string, () => void>()
   private n = 0
   reset() { this.fns.clear(); this.n = 0 }
-  btn(label: string, fn: () => void, opts: { disabled?: boolean; primary?: boolean } = {}): string {
+  btn(label: string, fn: () => void, opts: { disabled?: boolean; primary?: boolean; cls?: string; style?: string; title?: string } = {}): string {
     const id = String(this.n++)
     this.fns.set(id, fn)
-    return `<button data-act="${id}"${opts.disabled ? ' disabled' : ''}${opts.primary ? ' class="primary"' : ''}>${esc(label)}</button>`
+    const cls = [opts.primary ? 'primary' : '', opts.cls ?? ''].filter(Boolean).join(' ')
+    return `<button data-act="${id}"${opts.disabled ? ' disabled' : ''}${cls ? ` class="${esc(cls)}"` : ''}${opts.style ? ` style="${esc(opts.style)}"` : ''}${opts.title ? ` title="${esc(opts.title)}"` : ''}>${esc(label)}</button>`
   }
   bind(root: HTMLElement) {
     root.addEventListener('click', e => {

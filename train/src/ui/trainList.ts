@@ -1,7 +1,7 @@
 import { station } from '../core/data'
 import { jobsOn } from '../core/jobs'
-import { currentFuel, fuelCapacityKm } from '../core/trains'
-import { TRAIN_COLORS } from '../render/trains'
+import { currentFuel, fuelCapacityKm, routeColor } from '../core/trains'
+import { hex } from './trainPanel'
 import { esc } from './dom'
 import { fmtTime, T } from './text'
 import type { UICtx } from './context'
@@ -16,7 +16,7 @@ export function renderTrainList(c: UICtx): string {
     (a.trip ? a.trip.arriveAt : Infinity) - (b.trip ? b.trip.arriveAt : Infinity) || a.id - b.id)
   h += '<table class="trains">'
   for (const t of order) {
-    const color = '#' + TRAIN_COLORS[t.type].toString(16).padStart(6, '0')
+    const color = hex(routeColor(t))
     const fuel = Math.round((currentFuel(s, t, now) / fuelCapacityKm(t)) * 100)
     const loaded = jobsOn(s, t.id).length
     const where = t.trip

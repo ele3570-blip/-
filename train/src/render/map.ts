@@ -7,6 +7,7 @@ import { SEGMENTS, STATIONS, type StationId } from '../core/data'
 import { MAP_HEIGHT, MAP_WIDTH, project } from '../core/geo'
 import { jobsAt } from '../core/jobs'
 import { neighborsInRoute, segmentBetween } from '../core/graph'
+import { routeColor } from '../core/trains'
 import type { GameState } from '../core/types'
 import { chooseBends, distToPolyline, segmentPoints, stationXY, type Pt } from './lines'
 
@@ -19,7 +20,7 @@ export type Pick = { kind: 'station'; id: StationId } | { kind: 'segment'; id: s
 
 const COLORS = {
   sea: 0xcfe3f2, land: 0xf3efe6, coast: 0xc9c2b2, border: 0x8c7f68, track: 0x5b6472, trackSea: 0x4a90c2,
-  route: 0xe0703a, draft: 0x2f9e5b, owned: 0x2b3a55, unowned: 0xffffff, select: 0xe0703a, label: 0x2b3a55,
+  route: 0xe0703a, draft: 0x1f2a3c, owned: 0x2b3a55, unowned: 0xffffff, select: 0xe0703a, label: 0x2b3a55,
 }
 
 /** 육지를 한 번 그린다. 지도 끝(25°W)을 넘는 다각형은 이어 붙인 뒤 양쪽에 한 번씩 그린다. */
@@ -169,19 +170,39 @@ export function createMap(world: Container) {
       for (let i = 1; i < pp.length; i++) { const sg = segmentBetween(pp[i - 1], pp[i]); if (sg) pathSegs.add(sg.id) }
       nextStops = new Set(neighborsInRoute(pickTrain.route, pp[pp.length - 1]))
     }
-    // 어느 기차의 노선에도 들어 있지 않은 구간은 희미하게 그린다
-    const used = new Set(s.trains.flatMap(t => t.route))
+    // 노선 색: 구간마다 그 구간을 쓰는 기차의 색(여럿이면 번호가 작은 기차, 고른 기차가 있으면 그 기차)
+    const routeColorOf = new Map<string, number>()
+    for (const t of [...s.trains].sort((a, b) => b.id - a.id)) for (const id of t.route) routeColorOf.set(id, routeColor(t))
+    if (selectedTrain && !editing) for (const id of selectedTrain.route) routeColorOf.set(id, routeColor(selectedTrain))
+    // 달리는 기차가 지나갈 길은 그 노선 색으로 굵게
+    const tripColorOf = new Map<string, number>()
+    for (const t of s.trains) {
+      if (!t.trip) continue
+      for (let i = 1; i < t.trip.path.length; i++) {
+        const sg = segmentBetween(t.trip.path[i - 1], t.trip.path[i])
+        if (sg) tripColorOf.set(sg.id, routeColor(t))
+      }
+    }
     tracks.clear()
     for (const seg of SEGMENTS) {
       const pts = segmentPoints(seg.id)
       const n = s.tracks[seg.id] ?? 1
       const width = (1 + n) * k
-      const color = pathSegs.has(seg.id) ? COLORS.draft : sel.segment === seg.id ? COLORS.select : highlight.has(seg.id) ? (editing ? COLORS.draft : COLORS.route) : seg.sea ? COLORS.trackSea : COLORS.track
-      const w = pathSegs.has(seg.id) ? width + 4 * k : highlight.has(seg.id) || sel.segment === seg.id ? width + 2 * k : width
       const picked = sel.segment === seg.id
-      const alpha = picked || highlight.has(seg.id) || used.has(seg.id) ? 1 : 0.12
+      const inRoute = routeColorOf.get(seg.id)
+      const color = pathSegs.has(seg.id) ? COLORS.draft
+        : picked ? COLORS.select
+        : editing && highlight.has(seg.id) ? COLORS.draft
+        : inRoute ?? (seg.sea ? COLORS.trackSea : COLORS.track)
+      const w = pathSegs.has(seg.id) ? width + 4 * k
+        : highlight.has(seg.id) || picked ? width + 2 * k
+        : inRoute !== undefined ? width + 1 * k
+        : width
+      const alpha = picked || highlight.has(seg.id) || inRoute !== undefined ? 1 : 0.12
       // 누른 구간은 역을 골랐을 때처럼 둘레를 넓게 칠해 보여 준다
       if (picked) solid(tracks, pts, w + 10 * k, COLORS.select, 0.35)
+      const trip = tripColorOf.get(seg.id)
+      if (trip !== undefined) solid(tracks, pts, w + 7 * k, trip, 0.45)
       // 선로를 아직 사지 않은 구간은 점선으로
       if (seg.sea || n === 0) dashed(tracks, pts, 6 * k, w, color, n === 0 && !picked && !highlight.has(seg.id) ? 0.15 : alpha)
       else solid(tracks, pts, w, color, alpha)

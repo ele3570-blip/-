@@ -1,7 +1,8 @@
+import { CFG } from '../src/core/config'
 import { korea } from './helpers'
 import { newGame } from '../src/core/state'
 import {
-  sendTrain, sendAlong, setRoute, currentFuel, arriveIfDue, fastArrive, instantRefuel, attachCar, detachCar,
+  sendTrain, sendAlong, setRoute, routeColor, setRouteColor, currentFuel, arriveIfDue, fastArrive, instantRefuel, attachCar, detachCar,
   assembleTrain, trainPosition, fuelCapacityKm, maxCars,
 } from '../src/core/trains'
 
@@ -202,4 +203,13 @@ test('sendAlong: 왔던 역으로 되돌아가는 길도 된다(서울→대전�
   arriveIfDue(s, t, t.trip!.arriveAt)
   expect(t.at).toBe('daejeon')
   expect(t.cameFrom).toBe('daegu')
+})
+
+test('노선 색: 기본은 기차 번호 순서대로 팔레트, 팔레트 안의 색으로 바꿀 수 있다', () => {
+  const s = ready()
+  const t = s.trains[0]
+  expect(routeColor(t)).toBe(CFG.routeColors[0])
+  expect(setRouteColor(s, 1, CFG.routeColors[3])).toEqual({ ok: true })
+  expect(routeColor(t)).toBe(CFG.routeColors[3])
+  expect(setRouteColor(s, 1, 0x123456)).toEqual({ ok: false, reason: 'badColor' })
 })

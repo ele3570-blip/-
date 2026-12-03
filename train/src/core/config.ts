@@ -46,6 +46,8 @@ export const CFG = {
   } as Record<CrateTier, Record<TrainType, number>>,
   /** 개발용: 켜 두면 코인·티켓을 10만까지 채워 준다. 정식 출시 전에 꼭 false로 바꾼다. */
   dev: { enabled: true, coins: 100_000, tickets: 100_000 },
+  /** 노선 색 팔레트. 기차마다 하나를 고른다(기본은 기차 번호 순서) */
+  routeColors: [0xe5484d, 0x3e7bfa, 0x30a46c, 0xf76b15, 0x8e4ec6, 0x12a594, 0xd6409f, 0xa07553],
   start: { coins: 1000, tickets: 5, stations: ['seoul', 'daegu', 'busan'], trainAt: 'seoul',
     /** 처음부터 선로가 깔린 구간. 비어 있으면 모든 구간의 선로를 사야 달릴 수 있다 */
     tracks: [] as string[] },

@@ -209,3 +209,16 @@ export function fastArrive(s: GameState, trainId: number, now: number): Result {
   arriveIfDue(s, t, now)
   return OK
 }
+
+/** 기차 노선의 색. 따로 고르지 않았으면 기차 번호 순서대로 팔레트에서 고른다. */
+export function routeColor(t: Train): number {
+  return t.color ?? CFG.routeColors[(t.id - 1) % CFG.routeColors.length]
+}
+
+export function setRouteColor(s: GameState, trainId: number, color: number): Result {
+  const t = findTrain(s, trainId)
+  if (!t) return fail('noTrain')
+  if (!CFG.routeColors.includes(color)) return fail('badColor')
+  t.color = color
+  return OK
+}

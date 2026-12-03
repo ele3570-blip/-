@@ -39,6 +39,12 @@ const sel: UISelection = {}
 const ui = mountUI(document.getElementById('ui')!, () => state, sel, (s, now) => { advance(s, now); save() }, id => {
   const p = trainLayer.position(state, Date.now(), id)
   if (p) camera.centerOn(p.x, p.y)
+}, () => {
+  state = newGame(Date.now())
+  if (CFG.dev.enabled) devTopUp(state)
+  advance(state, Date.now())
+  seenDelivered = state.missions.stats.delivered
+  save()
 })
 
 const camera = attachCamera(app, world, (x, y) => {
