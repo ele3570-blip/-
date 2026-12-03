@@ -30,9 +30,12 @@ const map = createMap(world)
 const trainLayer = createTrainLayer(world)
 const sel: UISelection = {}
 
-const ui = mountUI(document.getElementById('ui')!, () => state, sel, (s, now) => { advance(s, now); save() })
+const ui = mountUI(document.getElementById('ui')!, () => state, sel, (s, now) => { advance(s, now); save() }, id => {
+  const p = trainLayer.position(state, Date.now(), id)
+  if (p) camera.centerOn(p.x, p.y)
+})
 
-attachCamera(app, world, (x, y) => {
+const camera = attachCamera(app, world, (x, y) => {
   const now = Date.now()
   const picked = map.pick(x, y)
   // 노선 편집 중: 구간을 눌러 넣고 뺀다

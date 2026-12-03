@@ -69,5 +69,10 @@ export function attachCamera(app: Application, world: Container, onTap: (worldX:
   }, { passive: false })
   app.renderer.on('resize', () => { app.stage.hitArea = app.screen })
 
-  return { fitStartView }
+  /** 지도 좌표 (x, y)가 화면 가운데에 오게 옮긴다. 확대 배율은 그대로. */
+  function centerOn(x: number, y: number) {
+    world.position.set(app.screen.width / 2 - x * world.scale.x, app.screen.height / 2 - y * world.scale.y)
+  }
+
+  return { fitStartView, centerOn }
 }

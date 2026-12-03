@@ -8,6 +8,7 @@ import { renderStation } from './stationPanel'
 import { renderTrain } from './trainPanel'
 import { renderSegment } from './segmentPanel'
 import { renderGarage } from './garage'
+import { renderTrainList } from './trainList'
 import { renderShop } from './shop'
 import { renderMissions } from './missionsPanel'
 import { renderLicenses } from './licensePanel'
@@ -17,6 +18,7 @@ export function mountUI(
   getState: () => GameState,
   sel: UISelection,
   onChange: (s: GameState, now: number) => void,
+  focusTrain: (id: number) => void = () => {},
 ) {
   root.innerHTML = `<div id="hud"></div><div id="panel" hidden></div><div id="modal" hidden><div class="box"></div></div><div id="toast"></div>`
   const hud = root.querySelector<HTMLElement>('#hud')!
@@ -49,7 +51,7 @@ export function mountUI(
 
   const ctx: UICtx = {
     state: getState, now: () => Date.now(), act, sel, a, toast,
-    setModal: m => { current = m; refresh(true) },
+    setModal: m => { current = m; refresh(true) }, focusTrain,
   }
 
   function refresh(force = false) {
@@ -62,7 +64,7 @@ export function mountUI(
     if (panelHtml) panelHtml = a.btn('×', () => { clearSelection(); refresh(true) }) + panelHtml
     let modalHtml = ''
     if (current) {
-      const body = current === 'garage' ? renderGarage(ctx) : current === 'shop' ? renderShop(ctx) : current === 'missions' ? renderMissions(ctx) : renderLicenses(ctx)
+      const body = current === 'trains' ? renderTrainList(ctx) : current === 'garage' ? renderGarage(ctx) : current === 'shop' ? renderShop(ctx) : current === 'missions' ? renderMissions(ctx) : renderLicenses(ctx)
       modalHtml = a.btn(T.close, () => ctx.setModal(null)) + body
     }
     const all = hudHtml + '|' + panelHtml + '|' + modalHtml

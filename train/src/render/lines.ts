@@ -65,9 +65,31 @@ export function stationXY(id: StationId): Pt {
   return project(s.lat, s.lon)
 }
 
-const diagFirstBySegment = new Map<string, boolean>()
+/**
+ * 두 역 사이를 곧게 이으면 바다로 나가는 구간은 지나갈 점(위도, 경도)을 정해 해안을 따라가게 한다.
+ * 점은 구간 id의 앞 역에서 뒤 역 순서로 적는다.
+ */
+const VIA: Record<string, [number, number][]> = {
+  'wonsan-chongjin': [[39.7, 127.3], [40.4, 128.0], [41.1, 129.2]],
+}
 
-/** 바다 구간이 아닌 구간마다, 두 가지 꺾임 중 땅 위를 더 많이 지나가는 쪽을 고른다. */
+function anchors(segId: string): Pt[] {
+  const seg = segment(segId)
+  return [stationXY(seg.a), ...(VIA[segId] ?? []).map(([lat, lon]) => project(lat, lon)), stationXY(seg.b)]
+}
+
+/** 점들을 차례로 octiPoints로 잇는다. diagFirst(i)는 i번째 조각의 꺾는 방향. */
+function joinPieces(pts: Pt[], diagFirst: (i: number) => boolean): Pt[] {
+  const out: Pt[] = [pts[0]]
+  for (let i = 1; i < pts.length; i++) {
+    out.push(...octiPoints(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, diagFirst(i - 1)).slice(1))
+  }
+  return out
+}
+
+const shapeBySegment = new Map<string, Pt[]>()
+
+/** 바다 구간이 아닌 구간마다, 조각별로 두 가지 꺾임 중 땅 위를 더 많이 지나가는 쪽을 고른다. */
 export function chooseBends(isLand: (p: Pt) => boolean): void {
   const landShare = (pts: Pt[]) => {
     const n = 40
@@ -77,17 +99,18 @@ export function chooseBends(isLand: (p: Pt) => boolean): void {
   }
   for (const seg of SEGMENTS) {
     if (seg.sea) continue
-    const a = stationXY(seg.a), b = stationXY(seg.b)
-    const diag = landShare(octiPoints(a.x, a.y, b.x, b.y, true))
-    const straight = landShare(octiPoints(a.x, a.y, b.x, b.y, false))
-    diagFirstBySegment.set(seg.id, diag >= straight)
+    const pts = anchors(seg.id)
+    const pick = pts.slice(1).map((q, i) => {
+      const p = pts[i]
+      return landShare(octiPoints(p.x, p.y, q.x, q.y, true)) >= landShare(octiPoints(p.x, p.y, q.x, q.y, false))
+    })
+    shapeBySegment.set(seg.id, joinPieces(pts, i => pick[i]))
   }
 }
 
 /** 구간의 꺾인 선. from을 주면 그 역에서 시작하는 방향으로 돌려준다. 방향과 상관없이 모양은 같다. */
 export function segmentPoints(segId: string, from?: StationId): Pt[] {
   const seg = segment(segId)
-  const a = stationXY(seg.a), b = stationXY(seg.b)
-  const pts = octiPoints(a.x, a.y, b.x, b.y, diagFirstBySegment.get(segId) ?? true)
+  const pts = shapeBySegment.get(segId) ?? joinPieces(anchors(segId), () => true)
   return from === seg.b ? [...pts].reverse() : pts
 }

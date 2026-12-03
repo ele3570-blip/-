@@ -2,7 +2,7 @@ import type { Selection } from '../render/map'
 import type { GameState, Result } from '../core/types'
 import type { Actions } from './dom'
 
-export type Modal = 'garage' | 'shop' | 'missions' | 'licenses' | null
+export type Modal = 'trains' | 'garage' | 'shop' | 'missions' | 'licenses' | null
 
 export interface UISelection extends Selection {
   segment?: string
@@ -17,4 +17,6 @@ export interface UICtx {
   a: Actions
   setModal: (m: Modal) => void
   toast: (msg: string) => void
+  /** 지도를 이 기차 쪽으로 옮긴다 */
+  focusTrain: (id: number) => void
 }

@@ -55,3 +55,11 @@ test('angleAlong: 꺾인 선의 각 부분에서 진행 방향', () => {
   expect(angleAlong(pts, 0.25)).toBeCloseTo(0)
   expect(angleAlong(pts, 0.75)).toBeCloseTo(Math.PI / 2)
 })
+
+test('원산–청진은 지나갈 점을 따라 해안 쪽으로 돌아간다', () => {
+  const pts = segmentPoints('wonsan-chongjin')
+  expect(pts.length).toBeGreaterThan(3)
+  expect(pts[0]).toEqual(stationXY('wonsan'))
+  expect(pts[pts.length - 1]).toEqual(stationXY('chongjin'))
+  expect(segmentPoints('wonsan-chongjin', 'chongjin')[0]).toEqual(stationXY('chongjin'))
+})

@@ -2,7 +2,7 @@ import type { CarKind, CrateTier, FacilityType, JobKind, LocoStat, TrainType } f
 
 /** 화면에 나오는 모든 한국어 문구. */
 export const T = {
-  coins: '코인', tickets: '티켓', garage: '차고', shop: '상점', missions: '미션', licenses: '사업권', close: '닫기',
+  coins: '코인', tickets: '티켓', trainList: '기차', garage: '차고', shop: '상점', missions: '미션', licenses: '사업권', close: '닫기',
   trainType: { steam: '증기 기관차', diesel: '디젤 기관차', electric: '전기 기관차', highspeed: '고속열차', maglev: '자기부상열차' } as Record<TrainType, string>,
   car: { passenger: '객차', cargo: '화물차', fuel: '연료차' } as Record<CarKind, string>,
   job: { passenger: '승객', cargo: '화물', crate: '상자' } as Record<JobKind, string>,
@@ -22,6 +22,7 @@ export const T = {
     storage: '적재 칸', facilities: '시설', build: '짓기', waiting: '기다리는 일감', none: '없음',
     passThrough: '사지 않은 역은 지나갈 수만 있습니다.',
   },
+  trainListUi: { title: '기차 목록', moving: '운행 중', parked: '정차 중', at: '정차', show: '보기', jobs: '일감', none: '기차가 없습니다' },
   train: {
     fuel: '연료', cars: '편성', route: '노선', editRoute: '노선 편집', saveRoute: '노선 저장', cancel: '취소',
     pickDest: '목적지 찍기', pickingDest: '지도에서 목적지 역을 누르세요', editingRoute: '지도에서 구간을 눌러 넣고 빼세요',
