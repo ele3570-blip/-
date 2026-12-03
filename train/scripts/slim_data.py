@@ -8,7 +8,7 @@
 """
 import math, re
 
-REMOVE_LINES = {'gyooe', 'seohae'}  # 교외선, 서해선
+REMOVE_LINES = {'gyooe', 'seohae', 'gyeongbuk'}  # 교외선, 서해선, 경북선(v0.83)
 RAISE_ON = {'보성': 200}            # 남길 갈림역은 소형역(승차 200명)으로
 SMALL_ON = 200
 MERGE_KM = 5.0
@@ -93,8 +93,10 @@ def slim(d, log=print):
     # 4) 손으로 고른 묶음
     byn = {st[i]['name']: i for i in used}
     for names in MANUAL:
+        if names[0] not in byn: continue
         k = root(byn[names[0]])
         for n in names[1:]:
+            if n not in byn: continue  # 이미 간이역으로 빠진 역
             x = root(byn[n])
             if x != k: into[x] = k
     for j in list(into): into[j] = root(j)
