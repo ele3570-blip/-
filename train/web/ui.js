@@ -964,25 +964,44 @@ function renderRegions() {
       ${open ? '<span class="tag ok">개방</span>' : lvLocked(regionLv(rg.id)) ? `<button disabled>${lockTag(regionLv(rg.id))} · ${won(c)}</button>` : `<button data-unlock="${rg.id}" ${!reach || G.money < c ? 'disabled' : ''} title="${reach ? '' : '열린 지역과 선로로 이어져야 합니다'}">${won(c)}</button>`}</div>`;
   }).join('');
 }
+// 선로 탭: 모든 선로를 나라별로. 구간(노선×지역)은 열린 지역이면 사기 버튼, 아직 안 열린 지역은 잠금 표시
+const TRACK_GROUPS = [['kr', '🇰🇷 한국'], ['nk', '🇰🇵 북한'], ['link', '🌊 해저터널·국경'], ['jp', '🇯🇵 일본'], ['cn', '🇨🇳 중국']];
+function trackGroup(l) {
+  const c = l.country || 'kr';
+  if (c === 'tunnel' || c === 'border') return 'link';
+  if (c === 'kr' && l.sections.some(sc => sc.region.startsWith('nk_'))) return 'nk';
+  return c;
+}
 function renderTracks() {
-  const ls = lines.filter(l => S.openKm(l) > 0);
-  ls.sort((a, b) => S.ownedKm(b) - S.ownedKm(a));
-  $('tracks').innerHTML = ls.map(l => {
+  const order = new Map(lines.map((l, i) => [l, i]));
+  const ls = [...lines].sort((a, b) => (S.ownedKm(b) > 0) - (S.ownedKm(a) > 0) || (S.openKm(b) > 0) - (S.openKm(a) > 0) || order.get(a) - order.get(b));
+  const ends = l => `${esc(stations[l.stations[0]].name)}–${esc(stations[l.stations[l.stations.length - 1]].name)} · ${fmt(Math.round(l.totalKm))}km · 역 ${l.stations.length}개`;
+  const lineHtml = l => {
     let maxLoad = 0; for (const e of l.edges) maxLoad = Math.max(maxLoad, (S.edgeLoad.get(e.id) || 0) / S.edgeCap(e));
     const own = S.ownedKm(l) > 0;
     const btn = (what, label) => { const c = S.upgradeCost(l, what), need = CFG.gate.work[what]; return !own || c == null ? '' : lvLocked(need) ? `<button disabled>${lockTag(need)} ${label}</button>` : `<button data-lup="${l.id}:${what}" ${G.money < c ? 'disabled' : ''}>${label} ${won(c)}</button>`; };
-    const secs = l.sections.filter(sc => G.unlocked.has(sc.region)).map(sc => S.secOwned(sc)
+    const secs = l.sections.map(sc => S.secOwned(sc)
       ? `<span class="tag ok">${esc(S.regionName[sc.region])} ${fmt(sc.km)}km</span>`
+      : l.country === 'tunnel' ? `<span class="tag gray">${esc(S.regionName[sc.region])} ${fmt(sc.km)}km · 해저터널 공사로 개통</span>`
+      : !G.unlocked.has(sc.region) ? `<button disabled title="지역을 먼저 열어야 합니다">🔒 ${esc(S.regionName[sc.region])} ${fmt(sc.km)}km ${won(S.sectionPrice(sc))}</button>`
       : l.kind === 'hs' && lvLocked(CFG.gate.hs) ? `<button disabled>${lockTag(CFG.gate.hs)} ${esc(S.regionName[sc.region])} ${fmt(sc.km)}km</button>`
       : `<button data-buysec="${sc.id}" ${G.money < S.sectionPrice(sc) ? 'disabled' : ''}>🏷 ${esc(S.regionName[sc.region])} ${fmt(sc.km)}km ${won(S.sectionPrice(sc))}</button>`).join(' ');
-    return `<div class="line"><b>${esc(l.name)}</b>
+    const open = S.openKm(l) > 0;
+    return `<div class="line" ${open ? '' : 'style="opacity:.6"'}><b>${esc(l.name)}</b>
       <span class="tag ${l.kind === 'hs' ? '' : 'gray'}">${l.kind === 'hs' ? '고속선' : '일반선'}</span>
       <span class="tag ${S.lineElec(l) ? 'ok' : 'warn'}">${S.lineElec(l) ? '전철화' : '비전철'}</span>
       <span class="tag gray">${l.kind === 'hs' ? '고속 복선' : S.lineDbl(l) ? '복선' : '단선'}</span>
-      <span class="tag gray">${S.lineVmax(l)}km/h</span>${realSpec(l)}
+      <span class="tag gray">${S.lineVmax(l)}km/h</span>
+      <div class="muted">${ends(l)}</div>${realSpec(l)}
       <div class="btns">${secs}</div>
       ${own ? `<div class="muted">가장 붐비는 구간 ${Math.round(maxLoad * 100)}% ${maxLoad > 1 ? '<span class="tag warn">용량 초과 → 감속</span>' : ''}</div>
       <div class="btns">${btn('elec', '⚡ 전철화')}${btn('dbl', '🛤 복선화')}${btn('speed', '🚀 고속화')}</div>` : ''}</div>`;
+  };
+  $('tracks').innerHTML = TRACK_GROUPS.map(([g, title]) => {
+    const gl = ls.filter(l => trackGroup(l) === g);
+    if (!gl.length) return '';
+    const own = gl.filter(l => S.ownedKm(l) > 0).length;
+    return `<h3>${title} <span class="muted" style="font-weight:normal">선로 ${gl.length}개${own ? ` · 보유 ${own}개` : ''}</span></h3>` + gl.map(lineHtml).join('');
   }).join('') + `<h3>🚧 건설 중·계획 노선 (추후 업데이트 예정)</h3>` + CFG.future.map(f =>
     `<div class="line" style="opacity:.75"><b>${esc(f.name)}</b> <span class="tag gray">${esc(f.state)}</span><br><span class="muted">${esc(f.where)}</span></div>`).join('');
 }
@@ -1644,7 +1663,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.65'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.66'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
