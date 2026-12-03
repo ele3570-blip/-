@@ -225,6 +225,18 @@ const lines = D.lines.map(l => {
   }
   return o;
 });
+// 지도용 선로 모양: 가로·세로·45° 대각선으로만, 한 번 꺾어서 역과 역을 이음
+// 꺾는 방식은 두 가지(곧게 → 대각선, 대각선 → 곧게). 같은 선로의 앞 구간과 방향이 이어지는 쪽을 고름
+function octiPath(A, B, prevDir, e) {
+  const dx = B.x - A.x, dy = B.y - A.y, ax = Math.abs(dx), ay = Math.abs(dy), sgx = Math.sign(dx), sgy = Math.sign(dy);
+  const d = Math.min(ax, ay), dir = (x, y) => Math.sign(x) + ',' + Math.sign(y);
+  const st = ax > ay ? [dx - sgx * d, 0] : [0, dy - sgy * d], dg = [sgx * d, sgy * d];
+  if (d < 1e-6 || Math.abs(ax - ay) < 1e-6) { e.lastDir = dir(dx, dy); return [[A.x, A.y], [B.x, B.y]]; }
+  const c1 = { P: [[A.x, A.y], [A.x + st[0], A.y + st[1]], [B.x, B.y]], f: dir(...st), l: dir(...dg) }; // 곧게 → 대각선
+  const c2 = { P: [[A.x, A.y], [A.x + dg[0], A.y + dg[1]], [B.x, B.y]], f: dir(...dg), l: dir(...st) }; // 대각선 → 곧게
+  const c = prevDir === c2.f && prevDir !== c1.f ? c2 : prevDir === c1.f ? c1 : (ax > ay ? c2 : c1);
+  e.lastDir = c.l; return c.P;
+}
 const edges = [];
 const adj = stations.map(() => []);
 for (const l of lines) {
@@ -233,7 +245,7 @@ for (const l of lines) {
     const e = { id: edges.length, a: l.stations[k], b: l.stations[k + 1], km: l.km[k], line: l };
     // 화면용 모양(km 좌표, a → b). 실제 선로가 없으면 직선. len[i] = 시작점부터 i번째 점까지 길이
     const A = stations[e.a], B = stations[e.b];
-    e.P = [[A.x, A.y], [B.x, B.y]]; // 지도에는 역과 역을 직선으로(거리 km는 실제 선로 길이)
+    e.P = octiPath(A, B, l.edges.length ? l.edges[l.edges.length - 1].lastDir : null, e); // 가로·세로·45° 대각선만(거리 km는 실제 선로 길이)
     e.len = [0]; for (let i = 1; i < e.P.length; i++) e.len.push(e.len[i - 1] + Math.hypot(e.P[i][0] - e.P[i - 1][0], e.P[i][1] - e.P[i - 1][1]));
     edges.push(e); l.edges.push(e);
     adj[e.a].push(e); adj[e.b].push(e);
