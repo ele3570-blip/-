@@ -43,8 +43,9 @@ function placed(s: GameState, now: number, k: number) {
     if (!t.trip) {
       const i = parkedIndex.get(t.at) ?? 0
       parkedIndex.set(t.at, i + 1)
-      x += (14 + i * 16) * k
-      y -= 12 * k
+      // 역 위에 겹쳐 놓는다. 같은 역에 여러 대면 조금씩 비켜 놓는다
+      x += i * 10 * k
+      y += i * 6 * k
     }
     return { t, x, y, angle }
   })

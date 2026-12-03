@@ -176,12 +176,11 @@ test('sendAlong: 고른 역 순서대로 달린다', () => {
   expect(sendAlong(s, 1, ['seoul', 'daejeon', 'daegu'], 0)).toEqual({ ok: true })
   expect(s.trains[0].trip!.path).toEqual(['seoul', 'daejeon', 'daegu'])
 })
-test('sendAlong: 시작은 지금 역, 이웃끼리만, 노선 안, 같은 역 두 번 안 됨, 끝은 내 역', () => {
+test('sendAlong: 시작은 지금 역, 이웃끼리만, 노선 안, 끝은 내 역', () => {
   const s = ready()
   expect(sendAlong(s, 1, ['daejeon', 'daegu'], 0)).toEqual({ ok: false, reason: 'pathStart' })
   expect(sendAlong(s, 1, ['seoul'], 0)).toEqual({ ok: false, reason: 'alreadyHere' })
   expect(sendAlong(s, 1, ['seoul', 'daegu'], 0)).toEqual({ ok: false, reason: 'notInRoute' })
-  expect(sendAlong(s, 1, ['seoul', 'daejeon', 'seoul'], 0)).toEqual({ ok: false, reason: 'pathRepeat' })
   expect(sendAlong(s, 1, ['seoul', 'daejeon'], 0)).toEqual({ ok: false, reason: 'destNotOwned' })
   expect(sendAlong(s, 1, ['seoul', 'pyongyang'], 0)).toEqual({ ok: false, reason: 'notInRoute' })
 })
@@ -192,4 +191,14 @@ test('도착하면 들어온 방향(직전 역)을 기억한다', () => {
   arriveIfDue(s, t, t.trip!.arriveAt)
   expect(t.at).toBe('daegu')
   expect(t.cameFrom).toBe('daejeon')
+})
+
+test('sendAlong: 왔던 역으로 되돌아가는 길도 된다(서울→대전→대구→대전)', () => {
+  const s = ready()
+  s.stations.daejeon = { level: 1, facilities: [] }
+  expect(sendAlong(s, 1, ['seoul', 'daejeon', 'daegu', 'daejeon'], 0)).toEqual({ ok: true })
+  const t = s.trains[0]
+  arriveIfDue(s, t, t.trip!.arriveAt)
+  expect(t.at).toBe('daejeon')
+  expect(t.cameFrom).toBe('daegu')
 })

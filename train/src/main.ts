@@ -33,6 +33,7 @@ const world = new Container()
 app.stage.addChild(world)
 const map = createMap(world)
 const trainLayer = createTrainLayer(world)
+world.addChild(map.labels) // 역 이름·일감 수는 기차에 가리지 않게 맨 위로
 const sel: UISelection = {}
 
 const ui = mountUI(document.getElementById('ui')!, () => state, sel, (s, now) => { advance(s, now); save() }, id => {
@@ -52,14 +53,15 @@ const camera = attachCamera(app, world, (x, y) => {
     }
     return
   }
-  // 목적지 찍기 중: 이어진 역을 하나씩 눌러 길을 만든다. 고른 역을 다시 누르면 거기까지로 되돌린다
+  // 목적지 찍기 중: 이어진 역을 하나씩 눌러 길을 만든다(왔던 역으로 되돌아가도 됨).
+  // 마지막으로 고른 역을 다시 누르면 그 선택을 취소한다
   if (sel.pickDestFor !== undefined) {
     const t = state.trains.find(tr => tr.id === sel.pickDestFor)
     if (t && picked?.kind === 'station') {
       const pp = sel.pickPath ?? [t.at]
-      const i = pp.indexOf(picked.id)
-      if (i >= 0) sel.pickPath = pp.slice(0, i + 1)
-      else if (neighborsInRoute(t.route, pp[pp.length - 1]).includes(picked.id)) sel.pickPath = [...pp, picked.id]
+      const last = pp[pp.length - 1]
+      if (pp.length > 1 && picked.id === last) sel.pickPath = pp.slice(0, -1)
+      else if (neighborsInRoute(t.route, last).includes(picked.id)) sel.pickPath = [...pp, picked.id]
       else ui.toast(T.train.notNextStop)
       ui.refresh(true)
     }

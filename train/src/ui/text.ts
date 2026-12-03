@@ -25,7 +25,7 @@ export const T = {
   trainListUi: { title: '기차 목록', moving: '운행 중', parked: '정차 중', at: '정차', show: '보기', jobs: '일감', none: '기차가 없습니다' },
   train: {
     fuel: '연료', cars: '편성', route: '노선', editRoute: '노선 편집', saveRoute: '노선 저장', cancel: '취소',
-    pickDest: '목적지 찍기', pickingDest: '지금 역에서 가까운 역부터 목적지까지 차례로 누르세요 (초록 고리)', depart: '출발', carsHelp: '객차 한 칸에 승객 일감 1개, 화물차 한 칸에 화물·상자 일감 1개를 싣습니다. 연료차는 달릴 수 있는 거리를 늘립니다.', passOnly: '사지 않은 역은 지나가기만 합니다. 내 역까지 더 고르세요', undoStop: '한 칸 취소', notNextStop: '지금 고른 역과 노선으로 바로 이어진 역을 누르세요', editingRoute: '지도에서 구간을 눌러 넣고 빼세요',
+    pickDest: '목적지 찍기', pickingDest: '지금 역에서 가까운 역부터 목적지까지 차례로 누르세요 (초록 고리). 마지막으로 고른 역을 다시 누르면 취소됩니다', depart: '출발', carsHelp: '객차 한 칸에 승객 일감 1개, 화물차 한 칸에 화물·상자 일감 1개를 싣습니다. 연료차는 달릴 수 있는 거리를 늘립니다.', passOnly: '사지 않은 역은 지나가기만 합니다. 내 역까지 더 고르세요', undoStop: '한 칸 취소', notNextStop: '지금 고른 역과 노선으로 바로 이어진 역을 누르세요', editingRoute: '지도에서 구간을 눌러 넣고 빼세요',
     remaining: '남은 시간', fastArrive: '빠른 도착', refuel: '즉시 충전', load: '싣기', unload: '내리기',
     onboard: '실은 일감', here: '이 역의 일감', attach: '붙이기', detach: '떼기', upgrades: '기관차 업그레이드',
     moving: '달리는 중', parkedAt: '정차 중', noRoute: '노선이 없습니다', to: '→',

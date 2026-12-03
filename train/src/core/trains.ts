@@ -66,7 +66,7 @@ export function sendTrain(s: GameState, trainId: number, to: StationId, now: num
 
 /**
  * 고른 역 순서(path[0]은 지금 역)대로 달리게 한다.
- * 이웃한 역끼리 노선 안의 구간으로 이어져 있어야 하고, 같은 역을 두 번 지날 수 없고, 마지막 역은 내 역이어야 한다.
+ * 이웃한 역끼리 노선 안의 구간으로 이어져 있어야 하고, 마지막 역은 내 역이어야 한다. 왔던 역으로 되돌아가도 된다.
  */
 export function sendAlong(s: GameState, trainId: number, path: StationId[], now: number): Result {
   const t = findTrain(s, trainId)
@@ -74,7 +74,6 @@ export function sendAlong(s: GameState, trainId: number, path: StationId[], now:
   if (t.trip) return fail('trainMoving')
   if (path[0] !== t.at) return fail('pathStart')
   if (path.length < 2) return fail('alreadyHere')
-  if (new Set(path).size !== path.length) return fail('pathRepeat')
   let km = 0
   for (let i = 1; i < path.length; i++) {
     const seg = segmentBetween(path[i - 1], path[i])

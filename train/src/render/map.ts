@@ -167,7 +167,7 @@ export function createMap(world: Container) {
     if (pickTrain && sel.pickPath?.length) {
       const pp = sel.pickPath
       for (let i = 1; i < pp.length; i++) { const sg = segmentBetween(pp[i - 1], pp[i]); if (sg) pathSegs.add(sg.id) }
-      nextStops = new Set(neighborsInRoute(pickTrain.route, pp[pp.length - 1]).filter(st => !pp.includes(st)))
+      nextStops = new Set(neighborsInRoute(pickTrain.route, pp[pp.length - 1]))
     }
     // 어느 기차의 노선에도 들어 있지 않은 구간은 희미하게 그린다
     const used = new Set(s.trains.flatMap(t => t.route))
@@ -223,5 +223,6 @@ export function createMap(world: Container) {
     return best
   }
 
-  return { update, pick }
+  /** 역 이름과 일감 개수. 기차보다 위에 보이도록 main에서 맨 위로 올린다 */
+  return { update, pick, labels }
 }
