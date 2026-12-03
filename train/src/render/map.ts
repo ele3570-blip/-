@@ -77,7 +77,7 @@ function landTester(rings: number[][]): (p: Pt) => boolean {
   }
 }
 
-function dashed(g: Graphics, pts: Pt[], dash: number, width: number, color: number) {
+function dashed(g: Graphics, pts: Pt[], dash: number, width: number, color: number, alpha = 1) {
   for (let i = 1; i < pts.length; i++) {
     const p = pts[i - 1], q = pts[i]
     const len = Math.hypot(q.x - p.x, q.y - p.y)
@@ -87,13 +87,13 @@ function dashed(g: Graphics, pts: Pt[], dash: number, width: number, color: numb
       g.moveTo(p.x + (q.x - p.x) * a, p.y + (q.y - p.y) * a).lineTo(p.x + (q.x - p.x) * b, p.y + (q.y - p.y) * b)
     }
   }
-  g.stroke({ width, color })
+  g.stroke({ width, color, alpha })
 }
 
-function solid(g: Graphics, pts: Pt[], width: number, color: number) {
+function solid(g: Graphics, pts: Pt[], width: number, color: number, alpha = 1) {
   g.moveTo(pts[0].x, pts[0].y)
   for (const p of pts.slice(1)) g.lineTo(p.x, p.y)
-  g.stroke({ width, color, join: 'round', cap: 'round' })
+  g.stroke({ width, color, alpha, join: 'round', cap: 'round' })
 }
 
 export function createMap(world: Container) {
@@ -123,6 +123,8 @@ export function createMap(world: Container) {
     const editing = sel.editRouteOf !== undefined
     const selectedTrain = s.trains.find(t => t.id === (sel.editRouteOf ?? sel.train))
     const highlight = new Set(editing ? sel.draftRoute ?? [] : selectedTrain?.route ?? [])
+    // 어느 기차의 노선에도 들어 있지 않은 구간은 희미하게 그린다
+    const used = new Set(s.trains.flatMap(t => t.route))
     tracks.clear()
     for (const seg of SEGMENTS) {
       const pts = segmentPoints(seg.id)
@@ -130,8 +132,9 @@ export function createMap(world: Container) {
       const width = (1 + n) * k
       const color = highlight.has(seg.id) ? (editing ? COLORS.draft : COLORS.route) : seg.sea ? COLORS.trackSea : COLORS.track
       const w = highlight.has(seg.id) ? width + 2 * k : width
-      if (seg.sea) dashed(tracks, pts, 6 * k, w, color)
-      else solid(tracks, pts, w, color)
+      const alpha = highlight.has(seg.id) || used.has(seg.id) ? 1 : 0.3
+      if (seg.sea) dashed(tracks, pts, 6 * k, w, color, alpha)
+      else solid(tracks, pts, w, color, alpha)
     }
     stations.clear()
     for (const st of STATIONS) {
