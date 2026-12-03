@@ -1,8 +1,8 @@
 import { STATIONS, SEGMENTS, REGIONS, station } from '../src/core/data'
 
-test('역 28개, 구간 28개, 사업권 10개', () => {
-  expect(STATIONS).toHaveLength(28)
-  expect(SEGMENTS).toHaveLength(28)
+test('역 27개, 구간 27개, 사업권 10개', () => {
+  expect(STATIONS).toHaveLength(27)
+  expect(SEGMENTS).toHaveLength(27)
   expect(REGIONS).toHaveLength(10)
 })
 test('모든 구간의 양 끝이 있는 역이다', () => {
@@ -22,7 +22,7 @@ test('모든 역이 서로 이어져 있다(하나의 연결 그래프)', () => 
       if (other && !seen.has(other)) { seen.add(other); queue.push(other) }
     }
   }
-  expect(seen.size).toBe(28)
+  expect(seen.size).toBe(27)
 })
 test('바다 구간도 모두 실선(점선 구간 없음)', () => {
   expect(SEGMENTS.filter(s => s.sea).map(s => s.id).sort()).toEqual([])

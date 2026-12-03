@@ -45,3 +45,23 @@ test('겉모양만 맞고 속이 깨진 저장(역·미션 없음)도 새 게임
     expect(() => advance(s, 2000)).not.toThrow()
   }
 })
+
+test('없어진 역·구간이 든 예전 저장도 이어서 할 수 있다', () => {
+  const s = newGame(0, 1) as unknown as Record<string, any>
+  s.coins = 100
+  s.stations.gangneung = { level: 1, facilities: [] }
+  s.tracks['seoul-gangneung'] = 2
+  delete s.tracks['seoul-wonsan']
+  s.trains[0].route = ['seoul-gangneung', 'seoul-daejeon']
+  s.trains.push({ ...s.trains[0], id: 2, at: 'gangneung', route: [] })
+  s.jobs.push({ id: 99, kind: 'passenger', from: 'gangneung', to: 'seoul', baseReward: 10, transfer: false, at: { station: 'gangneung' } })
+  s.jobs.push({ id: 98, kind: 'passenger', from: 'seoul', to: 'busan', baseReward: 10, transfer: false, at: { station: 'seoul' } })
+  const g = deserialize(JSON.stringify(s), 0)
+  expect(g.coins).toBe(600) // 없어진 역 값 500을 돌려준다
+  expect('gangneung' in g.stations).toBe(false)
+  expect('seoul-gangneung' in g.tracks).toBe(false)
+  expect(g.tracks['seoul-wonsan']).toBe(1)
+  expect(g.trains[0].route).toEqual([])
+  expect(g.trains[1].at).toBe('seoul')
+  expect(g.jobs.map(j => j.id)).toEqual([98])
+})

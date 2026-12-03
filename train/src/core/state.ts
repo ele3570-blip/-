@@ -40,6 +40,7 @@ export function deserialize(str: string | null, now: number): GameState {
   if (!str) return newGame(now)
   try {
     const parsed = JSON.parse(str)
+    dropRemoved(parsed)
     if (isValidState(parsed)) return parsed
   } catch {
     // 깨진 저장 데이터는 버리고 새로 시작한다
@@ -50,13 +51,49 @@ export function deserialize(str: string | null, now: number): GameState {
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
 const stationIds = new Set(STATIONS.map(s => s.id))
+const segmentIds = new Set(SEGMENTS.map(s => s.id))
+
+/**
+ * 역이나 구간을 지도에서 뺀 뒤에도 예전 저장을 이어 할 수 있게 정리한다.
+ * 없어진 역은 값을 돌려주고, 그 역이 든 일감은 지우고, 그 역에 있던 기차는 시작 역으로 옮긴다.
+ * 없어진 구간이 든 노선은 비운다(남은 구간이 끊길 수 있어서). 새로 생긴 구간은 선로 1개로 채운다.
+ */
+function dropRemoved(x: unknown): void {
+  if (!isObj(x)) return
+  const gone = (id: unknown) => typeof id === 'string' && !stationIds.has(id)
+  if (isObj(x.stations)) {
+    for (const id of Object.keys(x.stations)) if (gone(id)) {
+      delete x.stations[id]
+      if (isNum(x.coins)) x.coins += CFG.stationPrice
+    }
+  }
+  if (isObj(x.nextSpawnAt)) for (const id of Object.keys(x.nextSpawnAt)) if (gone(id)) delete x.nextSpawnAt[id]
+  if (isObj(x.tracks)) {
+    for (const id of Object.keys(x.tracks)) if (!segmentIds.has(id)) delete x.tracks[id]
+    // 새로 생긴 구간은 선로 1개로 시작
+    for (const id of segmentIds) if (x.tracks[id] === undefined) x.tracks[id] = 1
+  }
+  if (Array.isArray(x.trains)) for (const t of x.trains) {
+    if (!isObj(t)) continue
+    if (Array.isArray(t.route) && t.route.some(id => !segmentIds.has(id as string))) t.route = []
+    const trip = t.trip
+    if (gone(t.at) || (isObj(trip) && Array.isArray(trip.path) && trip.path.some(gone))) {
+      t.at = gone(t.at) ? CFG.start.trainAt : t.at
+      t.trip = null
+    }
+  }
+  if (Array.isArray(x.jobs)) {
+    x.jobs = x.jobs.filter(j => !(isObj(j) && (gone(j.from) || gone(j.to) || (isObj(j.at) && gone(j.at.station)))))
+  }
+}
 
 /** 저장 데이터의 모양을 검사한다. 하나라도 어긋나면 새 게임으로 시작한다. */
 function isValidState(x: unknown): x is GameState {
   if (!isObj(x) || x.version !== 1) return false
   for (const k of ['seed', 'rngState', 'lastTick', 'nextJobId', 'nextTrainId', 'coins', 'tickets']) if (!isNum(x[k])) return false
   if (!Array.isArray(x.regions) || !Array.isArray(x.trains) || !Array.isArray(x.jobs)) return false
-  if (!isObj(x.stations) || !Object.keys(x.stations).every(id => stationIds.has(id) && isObj((x.stations as Record<string, unknown>)[id]))) return false
+  // 역을 하나도 갖고 있지 않으면 이어 할 수 없으니 새 게임으로
+  if (!isObj(x.stations) || Object.keys(x.stations).length === 0 || !Object.keys(x.stations).every(id => stationIds.has(id) && isObj((x.stations as Record<string, unknown>)[id]))) return false
   if (!isObj(x.nextSpawnAt) || !isObj(x.tracks) || !SEGMENTS.every(seg => isNum((x.tracks as Record<string, unknown>)[seg.id]))) return false
   for (const t of x.trains) {
     if (!isObj(t) || !isNum(t.id) || !TRAIN_TYPES.includes(t.type as never) || !stationIds.has(t.at as string)) return false

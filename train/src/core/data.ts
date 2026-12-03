@@ -15,7 +15,6 @@ const S = (id: string, name: string, lat: number, lon: number, country: Country)
 
 export const STATIONS: StationDef[] = [
   S('seoul', '서울', 37.57, 126.98, 'KR'),
-  S('gangneung', '강릉', 37.75, 128.88, 'KR'),
   S('daejeon', '대전', 36.35, 127.38, 'KR'),
   S('gwangju', '광주', 35.16, 126.85, 'KR'),
   S('daegu', '대구', 35.87, 128.60, 'KR'),
@@ -46,8 +45,8 @@ export const STATIONS: StationDef[] = [
 
 const SEA = new Set<string>() // 바다 구간도 땅 구간과 똑같이 실선으로 그린다
 const SEGMENT_PAIRS = [
-  'seoul-gangneung', 'seoul-daejeon', 'daejeon-gwangju', 'daejeon-daegu', 'daegu-busan', 'gwangju-jeju',
-  'seoul-pyongyang', 'pyongyang-sinuiju', 'gangneung-wonsan', 'wonsan-chongjin',
+  'seoul-daejeon', 'daejeon-gwangju', 'daejeon-daegu', 'daegu-busan', 'gwangju-jeju',
+  'seoul-pyongyang', 'pyongyang-sinuiju', 'seoul-wonsan', 'wonsan-chongjin',
   'busan-fukuoka', 'fukuoka-hiroshima', 'hiroshima-osaka', 'osaka-nagoya', 'nagoya-tokyo', 'tokyo-sendai', 'sendai-sapporo',
   'sinuiju-shenyang', 'shenyang-beijing', 'shenyang-harbin', 'beijing-shanghai', 'beijing-wuhan', 'wuhan-shanghai',
   'wuhan-guangzhou', 'beijing-xian', 'xian-chengdu', 'chengdu-kunming', 'beijing-ulaanbaatar',
