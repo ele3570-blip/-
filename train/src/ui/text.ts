@@ -29,7 +29,7 @@ export const T = {
     onboard: '실은 일감', here: '이 역의 일감', attach: '붙이기', detach: '떼기', upgrades: '기관차 업그레이드',
     moving: '달리는 중', parkedAt: '정차 중', noRoute: '노선이 없습니다', to: '→',
   },
-  segment: { title: '구간', tracks: '선로', upgrade: '선로 늘리기', km: 'km' },
+  segment: { title: '구간', tracks: '선로', upgrade: '선로 늘리기', buy: '선로 구입', none: '선로 없음', km: 'km' },
   garageUi: {
     parts: '부품', toLoco: '기관차로 교환', toFuel: '연료차로 교환', locos: '보유 기관차', fuelCars: '보유 연료차',
     newTrain: '새 기차 만들기', at: '출발역', cars: '보유 차량', buy: '사기',
@@ -53,7 +53,7 @@ export const T = {
     notInRoute: '노선 안의 역이 아닙니다', destNotOwned: '사지 않은 역에는 설 수 없습니다', trainMoving: '달리는 중입니다',
     trainNotMoving: '정차 중입니다', alreadyHere: '이미 이 역에 있습니다', routeDuplicate: '같은 구간이 두 번 들어 있습니다', routeEmpty: '구간을 하나 이상 넣으세요', routeNotConnected: '노선이 끊겨 있습니다',
     routeMissingCurrentStation: '기차가 서 있는 역이 노선에 있어야 합니다', segmentLocked: '사업권이 없는 구간입니다',
-    trackFull: '선로가 꽉 찼습니다. 선로를 늘리세요', noFreeCar: '빈 칸이 없습니다', jobNotHere: '이 역의 일감이 아닙니다',
+    trackFull: '선로가 꽉 찼습니다. 선로를 늘리세요', noTrack: '선로가 없는 구간입니다. 선로를 구입하세요', noFreeCar: '빈 칸이 없습니다', jobNotHere: '이 역의 일감이 아닙니다',
     jobNotOnTrain: '이 기차에 실린 일감이 아닙니다', stationNotOwned: '내 역이 아닙니다', storageFull: '적재 칸이 꽉 찼습니다',
     alreadyOwned: '이미 가지고 있습니다', regionLocked: '사업권이 없습니다', regionUnavailable: '아직 준비 중입니다',
     maxLevel: '최대 단계입니다', noFacilitySlot: '시설 칸이 없습니다. 역을 업그레이드하세요', facilityExists: '이미 지은 시설입니다',

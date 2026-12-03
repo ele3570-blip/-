@@ -1,3 +1,4 @@
+import { segment, segmentKm } from '../src/core/data'
 import { newGame } from '../src/core/state'
 import { currentFuel } from '../src/core/trains'
 import {
@@ -64,6 +65,15 @@ test('선로: ceil(km×2×현재선), 최대 3선', () => {
   expect(upgradeTrack(s, 'daegu-busan')).toEqual({ ok: true })
   expect(s.tracks['daegu-busan']).toBe(3)
   expect(upgradeTrack(s, 'daegu-busan')).toEqual({ ok: false, reason: 'maxLevel' })
+})
+test('선로 구입: 선로가 없으면 km만큼 내고 1선이 된다', () => {
+  const s = newGame(0, 1)
+  expect(s.tracks['seoul-wonsan']).toBe(0)
+  const price = trackUpgradePrice('seoul-wonsan', 0)
+  expect(price).toBe(Math.ceil(segmentKm(segment('seoul-wonsan'))))
+  expect(upgradeTrack(s, 'seoul-wonsan')).toEqual({ ok: true })
+  expect(s.coins).toBe(1000 - price)
+  expect(s.tracks['seoul-wonsan']).toBe(1)
 })
 test('기관차 업그레이드: 200×(단계+1), 최대 5', () => {
   const s = newGame(0, 1)

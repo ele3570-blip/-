@@ -52,3 +52,10 @@ test('같은 구간을 두 번 넣으면 routeDuplicate', () => {
   const s = newGame(0, 1)
   expect(validateRoute(s, 1, ['seoul-daejeon', 'seoul-daejeon'])).toEqual({ ok: false, reason: 'routeDuplicate' })
 })
+
+test('선로가 없는 구간은 노선에 넣을 수 없다(noTrack)', () => {
+  const s = newGame(0, 1)
+  expect(validateRoute(s, 1, ['seoul-wonsan'])).toEqual({ ok: false, reason: 'noTrack' })
+  s.tracks['seoul-wonsan'] = 1
+  expect(validateRoute(s, 1, ['seoul-wonsan'])).toEqual({ ok: true })
+})

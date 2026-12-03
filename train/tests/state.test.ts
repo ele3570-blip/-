@@ -13,9 +13,10 @@ test('새 게임: 서울·대구·부산, 코인 1000, 티켓 5, 증기 1대(객
   expect(t.cars.map(c => c.kind)).toEqual(['passenger', 'passenger', 'cargo'])
   expect(t.trip).toBeNull()
 })
-test('새 게임: 모든 구간 tracks=1, 동아시아 사업권만', () => {
+test('새 게임: 서울–대전–대구–부산만 선로 1, 나머지는 0, 동아시아 사업권만', () => {
   const s = newGame(0, 1)
-  for (const seg of SEGMENTS) expect(s.tracks[seg.id]).toBe(1)
+  const start = ['seoul-daejeon', 'daejeon-daegu', 'daegu-busan']
+  for (const seg of SEGMENTS) expect(s.tracks[seg.id]).toBe(start.includes(seg.id) ? 1 : 0)
   expect(s.regions).toEqual(['eastasia'])
 })
 test('serialize → deserialize 하면 같은 상태', () => {
@@ -60,7 +61,7 @@ test('없어진 역·구간이 든 예전 저장도 이어서 할 수 있다', (
   expect(g.coins).toBe(600) // 없어진 역 값 500을 돌려준다
   expect('gangneung' in g.stations).toBe(false)
   expect('seoul-gangneung' in g.tracks).toBe(false)
-  expect(g.tracks['seoul-wonsan']).toBe(1)
+  expect(g.tracks['seoul-wonsan']).toBe(0) // 새로 생긴 구간은 선로 없이 시작
   expect(g.trains[0].route).toEqual([])
   expect(g.trains[1].at).toBe('seoul')
   expect(g.jobs.map(j => j.id)).toEqual([98])

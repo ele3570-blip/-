@@ -42,6 +42,7 @@ export function validateRoute(s: GameState, trainId: number, route: string[]): R
   if (!isConnected(route)) return fail('routeNotConnected')
   if (!routeStations(route).has(train.at)) return fail('routeMissingCurrentStation')
   for (const id of route) if (!segmentUsable(s, id)) return fail('segmentLocked')
+  for (const id of route) if (!(s.tracks[id] > 0)) return fail('noTrack')
   for (const id of route) if (trackUsage(s, id, trainId) >= s.tracks[id]) return fail('trackFull')
   return OK
 }

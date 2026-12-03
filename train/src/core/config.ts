@@ -25,7 +25,8 @@ export const CFG = {
   facilityCost: 400,
   facilityEffect: { restaurantPassenger: 1.3, storeOrigin: 1.2, hotelFarWeight: 2, garageRefuel: 2, souvenirCrate: 3 },
   trackMax: 3,
-  trackUpgradeCost: (km: number, tracks: number) => Math.ceil(km * 2 * tracks),
+  /** 선로가 없을 때 첫 선로 값은 km만큼, 그 뒤로 늘리는 값은 km×2×지금 선로 수 */
+  trackUpgradeCost: (km: number, tracks: number) => Math.ceil(tracks === 0 ? km : km * 2 * tracks),
   carPrice: { passenger: 150, cargo: 150 },
   jobSpawnMs: 3 * MIN,
   passengerShare: 0.5,
@@ -43,6 +44,8 @@ export const CFG = {
     rare: { steam: 20, diesel: 35, electric: 30, highspeed: 12, maglev: 3 },
     special: { steam: 0, diesel: 15, electric: 35, highspeed: 35, maglev: 15 },
   } as Record<CrateTier, Record<TrainType, number>>,
-  start: { coins: 1000, tickets: 5, stations: ['seoul', 'daegu', 'busan'], trainAt: 'seoul' },
+  start: { coins: 1000, tickets: 5, stations: ['seoul', 'daegu', 'busan'], trainAt: 'seoul',
+    /** 처음부터 선로가 깔린 구간. 나머지는 선로를 사야 달릴 수 있다 */
+    tracks: ['seoul-daejeon', 'daejeon-daegu', 'daegu-busan'] },
   facilityList: ['restaurant', 'store', 'hotel', 'warehouse', 'garage', 'souvenir'] as FacilityType[],
 }

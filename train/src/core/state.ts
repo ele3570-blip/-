@@ -12,7 +12,7 @@ export function newGame(now: number, seed = Math.floor(Math.random() * 2 ** 31))
   return {
     version: 1, seed, rngState: seed, lastTick: now, nextJobId: 1, nextTrainId: 2,
     coins: CFG.start.coins, tickets: CFG.start.tickets, regions: ['eastasia'], stations,
-    tracks: Object.fromEntries(SEGMENTS.map(s => [s.id, 1])),
+    tracks: Object.fromEntries(SEGMENTS.map(s => [s.id, CFG.start.tracks.includes(s.id) ? 1 : 0])),
     trains: [{
       id: 1, type: 'steam', upgrades: { speed: 0, pull: 0, eff: 0 },
       cars: [{ kind: 'passenger' }, { kind: 'passenger' }, { kind: 'cargo' }],
@@ -56,7 +56,7 @@ const segmentIds = new Set(SEGMENTS.map(s => s.id))
 /**
  * 역이나 구간을 지도에서 뺀 뒤에도 예전 저장을 이어 할 수 있게 정리한다.
  * 없어진 역은 값을 돌려주고, 그 역이 든 일감은 지우고, 그 역에 있던 기차는 시작 역으로 옮긴다.
- * 없어진 구간이 든 노선은 비운다(남은 구간이 끊길 수 있어서). 새로 생긴 구간은 선로 1개로 채운다.
+ * 없어진 구간이 든 노선은 비운다(남은 구간이 끊길 수 있어서). 새로 생긴 구간은 선로 0개로 채운다.
  */
 function dropRemoved(x: unknown): void {
   if (!isObj(x)) return
@@ -70,8 +70,8 @@ function dropRemoved(x: unknown): void {
   if (isObj(x.nextSpawnAt)) for (const id of Object.keys(x.nextSpawnAt)) if (gone(id)) delete x.nextSpawnAt[id]
   if (isObj(x.tracks)) {
     for (const id of Object.keys(x.tracks)) if (!segmentIds.has(id)) delete x.tracks[id]
-    // 새로 생긴 구간은 선로 1개로 시작
-    for (const id of segmentIds) if (x.tracks[id] === undefined) x.tracks[id] = 1
+    // 새로 생긴 구간은 선로 없이 시작
+    for (const id of segmentIds) if (x.tracks[id] === undefined) x.tracks[id] = 0
   }
   if (Array.isArray(x.trains)) for (const t of x.trains) {
     if (!isObj(t)) continue

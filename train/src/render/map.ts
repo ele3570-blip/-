@@ -136,7 +136,8 @@ export function createMap(world: Container) {
       const alpha = picked || highlight.has(seg.id) || used.has(seg.id) ? 1 : 0.12
       // 누른 구간은 역을 골랐을 때처럼 둘레를 넓게 칠해 보여 준다
       if (picked) solid(tracks, pts, w + 10 * k, COLORS.select, 0.35)
-      if (seg.sea) dashed(tracks, pts, 6 * k, w, color, alpha)
+      // 선로를 아직 사지 않은 구간은 점선으로
+      if (seg.sea || n === 0) dashed(tracks, pts, 6 * k, w, color, n === 0 && !picked && !highlight.has(seg.id) ? 0.15 : alpha)
       else solid(tracks, pts, w, color, alpha)
     }
     stations.clear()
