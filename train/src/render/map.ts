@@ -8,7 +8,7 @@ import { jobsAt } from '../core/jobs'
 import type { GameState } from '../core/types'
 import { chooseBends, distToPolyline, segmentPoints, stationXY, type Pt } from './lines'
 
-export type Selection = { station?: StationId; train?: number; editRouteOf?: number; draftRoute?: string[] }
+export type Selection = { station?: StationId; segment?: string; train?: number; editRouteOf?: number; draftRoute?: string[] }
 export type Pick = { kind: 'station'; id: StationId } | { kind: 'segment'; id: string } | null
 
 const COLORS = {
@@ -130,9 +130,12 @@ export function createMap(world: Container) {
       const pts = segmentPoints(seg.id)
       const n = s.tracks[seg.id] ?? 1
       const width = (1 + n) * k
-      const color = highlight.has(seg.id) ? (editing ? COLORS.draft : COLORS.route) : seg.sea ? COLORS.trackSea : COLORS.track
-      const w = highlight.has(seg.id) ? width + 2 * k : width
-      const alpha = highlight.has(seg.id) || used.has(seg.id) ? 1 : 0.3
+      const color = sel.segment === seg.id ? COLORS.select : highlight.has(seg.id) ? (editing ? COLORS.draft : COLORS.route) : seg.sea ? COLORS.trackSea : COLORS.track
+      const w = highlight.has(seg.id) || sel.segment === seg.id ? width + 2 * k : width
+      const picked = sel.segment === seg.id
+      const alpha = picked || highlight.has(seg.id) || used.has(seg.id) ? 1 : 0.12
+      // 누른 구간은 역을 골랐을 때처럼 둘레를 넓게 칠해 보여 준다
+      if (picked) solid(tracks, pts, w + 10 * k, COLORS.select, 0.35)
       if (seg.sea) dashed(tracks, pts, 6 * k, w, color, alpha)
       else solid(tracks, pts, w, color, alpha)
     }
