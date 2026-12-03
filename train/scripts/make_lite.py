@@ -10,7 +10,7 @@ web = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 txt = open(os.path.join(web, 'data.js'), encoding='utf-8').read()
 d = json.loads(txt[txt.index('{'):txt.rindex('}') + 1])
 st = d['stations']
-REMOVE_LINES = {'gyooe'}  # 시험판에서 지운 선로(교외선)
+REMOVE_LINES = {'gyooe', 'seohae'}  # 시험판에서 지운 선로(교외선, 서해선)
 d['lines'] = [l for l in d['lines'] if l['id'] not in REMOVE_LINES]
 TRIM_END = {'seohae': '서화성'}  # 선로 끝 간이역 빼기(서해선은 화성시청에서 끝)
 for l in d['lines']:
