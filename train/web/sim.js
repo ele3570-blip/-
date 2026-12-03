@@ -459,6 +459,20 @@ const ttOf = r => (r.tt && r.tt.auto && r.tt.first === CFG.tt.first && r.tt.last
 function oneWayMin(r, tier = refTier(r)) { let m = 0; for (const l of r.legs) m += legMinutes(l, tier); return m + CFG.dwellBase * Math.max(0, r.stops.length - 2); }
 // 자동 배차 간격: 가진 열차로 결행 없이 돌 수 있는 깔끔한 간격. 아주 긴 노선이면 4시간보다 길게(30분 단위로 올림)
 function autoHw(r, n) { const raw = 2 * (oneWayMin(r) + CFG.tt.turnMin) / Math.max(1, n); return NICE_HW.find(x => x >= raw - 0.01) || Math.ceil(raw / 30) * 30; }
+// 배차 간격(자동 시간표)마다 필요한 열차 수: 간격이 h분 이하가 되는 가장 적은 대수
+function hwOptions(r) {
+  const cyc = 2 * (oneWayMin(r) + CFG.tt.turnMin), out = [], seen = new Set();
+  for (const h of NICE_HW) {
+    const n = Math.max(1, Math.ceil(cyc / (h + 0.01) - 1e-9)), hh = autoHw(r, n);
+    if (seen.has(n) || hh > h) continue; seen.add(n); out.push({ h: hh, n });
+  }
+  // 선로 용량: 이 간격이면 양방향 시간당 120/h 대. 다른 노선 열차를 뺀 남은 용량보다 많으면 못 냄(넣어도 막혀서 느려짐)
+  const cur = routeTrains(r).length, C = cycleMinutes(r);
+  let room = Infinity;
+  for (const leg of r.legs) for (const e of leg.edges) room = Math.min(room, edgeCap(e) - Math.max(0, (edgeLoad.get(e.id) || 0) - 2 * cur * 60 / C));
+  for (const o of out) o.over = 120 / o.h > room + 0.01;
+  return out.sort((a, b) => a.h - b.h);
+}
 function bandAt(t) { return TT_BANDS.find(b => t >= b.from && t < b.to) || TT_BANDS[TT_BANDS.length - 1]; }
 function depsOf(tt) {
   const out = []; let t = tt.first;
@@ -1121,14 +1135,12 @@ function recommendTrains(r, n, occ, st, rev, cost) {
   }
   nMax = Math.max(1, nMax);
   const fare = rev / Math.max(1, st.board), c1 = cost / n;
+  // 열차 m대일 때 하루 이익 추정: 승객 = 배차가 짧을수록 늘지만 점점 덜 늘고(포화), 좌석보다 많이 못 태움. 비용은 대수에 비례
+  const est = m => { const want = D * fq(C / m) / fq(C / n), seats = st.board * (m / n) * (FULL_OCC / Math.max(0.05, occ));
+    const pax = Math.min(want, seats); return { pax, rev: pax * fare, cost: m * c1, p: pax * fare - m * c1, full: seats < want }; };
   let best = { m: 1, p: -Infinity };
-  for (let m = 1; m <= Math.min(300, nMax); m++) {
-    const want = D * fq(C / m) / fq(C / n);
-    const seats = st.board * (m / n) * (FULL_OCC / Math.max(0.05, occ));
-    const p = Math.min(want, seats) * fare - m * c1;
-    if (p > best.p + 1) best = { m, p };
-  }
-  return { rec: best.m, nMax, recProfit: best.p, capped: best.m >= nMax };
+  for (let m = 1; m <= Math.min(300, nMax); m++) { const p = est(m).p; if (p > best.p + 1) best = { m, p }; }
+  return { rec: best.m, nMax, recProfit: best.p, capped: best.m >= nMax, est };
 }
 // 판정: 오늘 기록이 적으면(오전) 어제 기록으로
 function routeDiag(r) {
@@ -1149,22 +1161,22 @@ function routeDiag(r) {
   // 운임·비용: 같은 날 기록(오늘이면 지금까지, 어제면 하루치). 고정비는 지난 시간 비율만큼
   const dayFrac = useY ? 1 : Math.max(0.05, (G.t - CFG.dayStartMin) / (CFG.dayEndMin - CFG.dayStartMin));
   const rv = useY ? (r.yestRev || 0) : (r.revToday || 0), cs = (useY ? (r.yestCost || 0) : (r.costToday || 0)) + routeTrains(r).reduce((a, t) => a + tierOf(t).perDay, 0) * dayFrac;
-  const base = { n, occ, wait, gaveRate, fullRate, st, hw, hw1, hwm, from: useY ? '어제' : '오늘', ...recommendTrains(r, n, occ, st, rv, cs) };
+  const base = { n, occ, wait, gaveRate, fullRate, st, hw, hw1, hwm, from: useY ? '어제' : '오늘', dayFrac, ...recommendTrains(r, n, occ, st, rv, cs) };
   // 추천 대수 = 지난 7일 중 열차가 가장 많이 필요했던 날·시간대 기준. 매주 월요일에만 바뀜(그 사이엔 그대로)
   if (r.recShown) Object.assign(base, { rec: r.recShown.rec, capped: r.recShown.capped, nMax: r.recShown.nMax, peakBand: r.recShown.band, recFrom: 'week', recDays: r.recHist?.length || 0, recNext: r.recShown.next });
-  else return { level: 'wait', label: '집계 중', icon: '⏳', advice: '하루 운행 기록을 모으는 중입니다. 내일부터 추천 열차 수를 알려 드립니다', n };
+  else return { ...base, level: 'wait', label: '집계 중', icon: '⏳', advice: '하루 운행 기록을 모으는 중입니다. 내일부터 열차가 모자란지·남는지 알려 드립니다' };
   // 판정은 추천 대수와 같은 방향으로: 추천이 지금보다 많으면 부족, 적으면 남음
   const { rec } = base, diff = rec - n, near = Math.abs(diff) <= Math.max(1, Math.round(n * 0.15));
   const lossy = base.recProfit < 0;
   if (!near && diff > 0)
     return fullRate > 0.05
-      ? { ...base, level: 'more', icon: '🔴', label: '열차 부족(만석)', advice: `만석이라 못 탄 승객이 있습니다. 약 ${rec}대로 늘리면 이익이 가장 큽니다(배차 ${Math.round(hw)}분 → ${Math.round(cycleMinutes(r) / rec)}분)` }
-      : { ...base, level: 'more', icon: '🟠', label: '배차 간격이 김', advice: `기다리다 떠나는 승객이 ${Math.round(gaveRate * 100)}%입니다. 약 ${rec}대로 늘리면 배차 ${Math.round(hw)}분 → ${Math.round(cycleMinutes(r) / rec)}분` };
+      ? { ...base, level: 'more', icon: '🔴', label: '열차 부족(만석)', advice: `만석이라 못 탄 승객이 있습니다. 배차 간격을 줄이면(열차 추가) 이익이 늘어납니다` }
+      : { ...base, level: 'more', icon: '🟠', label: '배차 간격이 김', advice: `기다리다 떠나는 승객이 ${Math.round(gaveRate * 100)}%입니다. 배차 간격을 줄이면(열차 추가) 이익이 늘어납니다` };
   if (!near && diff < 0)
-    return { ...base, level: 'less', icon: '🟡', label: '열차가 남음', advice: `승차율이 ${Math.round(occ * 100)}%입니다. 약 ${rec}대로 줄여도 승객은 거의 그대로고 비용이 줄어듭니다` };
+    return { ...base, level: 'less', icon: '🟡', label: '열차가 남음', advice: `승차율이 ${Math.round(occ * 100)}%입니다. 배차 간격을 넓혀도(열차 빼기) 승객은 거의 그대로고 비용이 줄어듭니다` };
   if (lossy)
     return { ...base, level: 'low', icon: '🟡', label: '적자 노선', advice: `열차 수를 바꿔도 적자입니다. 큰 역까지 늘리거나 정차역을 바꿔 보세요` };
-  return { ...base, level: 'ok', icon: '🟢', label: '적당', advice: `지금 열차 수가 알맞습니다(추천 약 ${rec}대)` };
+  return { ...base, level: 'ok', icon: '🟢', label: '적당', advice: `지금 열차 수가 알맞습니다` };
 }
 
 // ───────────────────────── 조작 ─────────────────────────
@@ -1496,7 +1508,26 @@ function upkeepPerDay() {
   for (const id of G.ownedSt) if (stations[id]) v += stationPrice(stations[id]);
   return Math.round(v * CFG.price.upkeep);
 }
+// 선로 레벨업 한 번 = 할 수 있는 개량을 묶어서: ⚡전철화(안 됐으면) + 🛤복선화/증설(다음 등급) + 🚀고속화(+30km/h)
+// 회사 레벨이 모자란 개량은 빼고, 다음에 열리면 그때 레벨업에 들어감
+function trackUpPlan(l) {
+  const parts = [], locked = [];
+  for (const w of ['elec', lineLv(l) < 2 ? 'dbl' : 'lv', 'speed']) {
+    const c = upgradeCost(l, w); if (c == null) continue;
+    const need = lvGateOf(l, w);
+    if (level() < need) locked.push({ w, need }); else parts.push({ w, c });
+  }
+  return { parts, locked, cost: parts.reduce((a, x) => a + x.c, 0) };
+}
 function upgradeLine(l, what) {
+  if (what === 'up') {
+    const P = trackUpPlan(l);
+    if (!P.parts.length) return { err: P.locked.length ? `회사 레벨 ${Math.min(...P.locked.map(x => x.need))}부터 할 수 있습니다` : '최고 등급입니다' };
+    if (!ownedKm(l)) return { err: '산 구간이 없습니다' };
+    if (G.money < P.cost) return { err: '돈이 부족합니다' };
+    for (const x of P.parts) { const r = upgradeLine(l, x.w); if (r.err) return r; }
+    return {};
+  }
   const c = upgradeCost(l, what);
   if (c == null) return { err: '할 수 없는 개량입니다' };
   { const e = lvErr(lvGateOf(l, what)); if (e) return { err: e }; }
@@ -1653,7 +1684,7 @@ function setupNewGame() {
   rebuildNetwork();
 }
 
-root.SIM = { buyableSecs, legacySecs, lineRoutes, lineLoad, edgeRoutes, slotBase, slotMax, slotErr, lineLv, lvGateOf, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
+root.SIM = { trackUpPlan, hwOptions, buyableSecs, legacySecs, lineRoutes, lineLoad, edgeRoutes, slotBase, slotMax, slotErr, lineLv, lvGateOf, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
   sectionPrice, buySection, missingSections, buySections, ownedKm, regionName, toKm, distKm, isOpen, lineElec, lineDbl, lineVmax, edgeOpen, edgeCap,
   kindOf, tierOf, needsElec, edgeAllowed, findPath, buildLegs, addRoute, routeTitle, routeKm, routeHasNonElec, routeOpen, routeTrains,
   legMinutes, edgeSpeed, cycleMinutes, headway, rideMinutes, rideKm, rebuildNetwork, planFrom, hourShare, peakAt, tick, satPct, closeDay, startNextDay,
