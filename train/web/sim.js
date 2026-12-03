@@ -73,7 +73,7 @@ const CFG = {
   capSingle: 4, capDouble: 16, capHs: 24,
   // 선로 등급 Lv1~5: 노선 자리(지나갈 수 있는 노선 수)와 시간당 열차 한도. Lv1 단선 → Lv2 복선화 → Lv3~5 선로 증설
   //  고속선은 Lv2(복선)부터, 열차 한도 +8. 증설 비용 = 복선화 비용 × cost, 회사 레벨 gate부터
-  lineLv: { slots: [2, 4, 6, 8, 10], cap: [4, 16, 20, 24, 32], hsCapAdd: 8, cost: [0, 0, 1, 1.5, 2], gate: [1, 2, 5, 8, 11] },
+  lineLv: { slots: [2, 4, 6, 8, 10, 12, 14, 16], cap: [4, 16, 20, 24, 32, 40, 48, 60], hsCapAdd: 8, cost: [0, 0, 1, 1.5, 2, 2.5, 3, 4], gate: [1, 2, 5, 8, 11, 14, 17, 20] }, // Lv6~8: 후반 대용량 선로
   // 선로 개량 비용(km당)
   // 선로는 모두 구형으로 시작: 일반선은 비전철·단선·최고 100km/h, 고속선은 250km/h. 돈을 벌어 전철화·복선화·고속화(real = 실제 선로 사양)
   track: { convVmax: 100, hsVmax: 250 },
@@ -451,7 +451,7 @@ const TT_BANDS = [
   { id: 'dawn', name: '새벽', from: 300, to: 420 }, { id: 'am', name: '출근', from: 420, to: 540 },
   { id: 'day', name: '낮', from: 540, to: 1020 }, { id: 'pm', name: '퇴근', from: 1020, to: 1140 }, { id: 'night', name: '밤', from: 1140, to: 1440 },
 ];
-const NICE_HW = [5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 45, 60, 75, 90, 120, 150, 180, 240];
+const NICE_HW = [3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 45, 60, 75, 90, 120, 150, 180, 240];
 const defaultTT = () => ({ auto: true, first: CFG.tt.first, last: CFG.tt.last, hw: { dawn: 60, am: 60, day: 60, pm: 60, night: 60 } });
 // 시간표 없음: 모든 노선이 첫차 5:30~막차 23:00, 가진 열차로 낼 수 있는 고른 간격(예전 저장의 직접 짠 시간표도 무시)
 const ttOf = r => (r.tt && r.tt.auto && r.tt.first === CFG.tt.first && r.tt.last === CFG.tt.last) ? r.tt : (r.tt = defaultTT());
@@ -1492,12 +1492,12 @@ function workCost(secs, what) {
   return Math.round(secs.reduce((a, sc) => a + sc.km * per * infMul(sc.region), 0) / 100_000) * 100_000;
 }
 // 개량에 필요한 회사 레벨(선로 증설은 다음 등급마다 다름)
-function lvGateOf(l, what) { return what === 'lv' ? CFG.lineLv.gate[Math.min(4, lineLv(l))] : CFG.gate.work[what] || 1; }
+function lvGateOf(l, what) { return what === 'lv' ? CFG.lineLv.gate[Math.min(CFG.lineLv.gate.length - 1, lineLv(l))] : CFG.gate.work[what] || 1; }
 function upgradeCost(l, what) {
   const own = l.sections.filter(secOwned);
   if (what === 'elec') return lineElec(l) ? null : workCost(own, 'elec');
   if (what === 'dbl') return l.kind === 'hs' || lineDbl(l) ? null : workCost(own, 'dbl');
-  if (what === 'lv') { const v = lineLv(l); return v < 2 || v >= 5 ? null : Math.round(workCost(own, 'dbl') * CFG.lineLv.cost[v] / 100_000) * 100_000; }
+  if (what === 'lv') { const v = lineLv(l); return v < 2 || v >= CFG.lineLv.cap.length ? null : Math.round(workCost(own, 'dbl') * CFG.lineLv.cost[v] / 100_000) * 100_000; }
   if (what === 'speed') { const hs = l.kind === 'hs'; return lineVmax(l) + CFG.speedStep > (hs ? CFG.speedMaxHs : CFG.speedMax) ? null : workCost(own, 'speed'); }
   return null;
 }

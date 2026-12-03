@@ -1079,9 +1079,9 @@ function renderHelp() {
     · 🚂 완행열차: 비둘기호 → 통일호 → 무궁화호 (싸고 느림, 모든 선로)<br>
     · 🚆 일반열차: 새마을호 → 누리로 → ITX-새마을 → ITX-마음 (누리로부터 전철화 선로만)<br>
     · 🕛 기차는 5시~24시 운행(첫차 5:30, 막차 23:00)하고 시간표는 없습니다. 노선마다 가진 열차로 고른 간격으로 다니고, 승객은 운행 시간 내내 고르게 옵니다(출퇴근 피크 없음)<br>
-    · 🛤 선로는 모두 구형(일반선: 비전철·단선·100km/h, 고속선: 250km/h)으로 시작. 🔧 선로 카드의 <b>선로 레벨업</b> 한 번에 전철화(Lv${CFG.gate.work.elec}~) · 복선화(Lv${CFG.gate.work.dbl}~)/증설(Lv${CFG.lineLv.gate[2]}~${CFG.lineLv.gate[4]}) · 고속화 +30km/h(Lv${CFG.gate.work.speed}~)를 묶어서 합니다(회사 레벨이 열린 것만). KTX·ITX는 전철화가 필요<br>
+    · 🛤 선로는 모두 구형(일반선: 비전철·단선·100km/h, 고속선: 250km/h)으로 시작. 🔧 선로 카드의 <b>선로 레벨업</b> 한 번에 전철화(Lv${CFG.gate.work.elec}~) · 복선화(Lv${CFG.gate.work.dbl}~)/증설(Lv${CFG.lineLv.gate[2]}~${CFG.lineLv.gate[CFG.lineLv.gate.length - 1]}) · 고속화 +30km/h(Lv${CFG.gate.work.speed}~)를 묶어서 합니다(회사 레벨이 열린 것만). KTX·ITX는 전철화가 필요<br>
     · ⏱ 노선 카드의 <b>배차 간격 맞추기</b>: 원하는 간격을 고르면 필요한 만큼 열차를 넣거나 뺍니다. 간격마다 예상 하루 이익이 보여서, 열차를 더 넣으면 이익이 줄어드는 지점을 알 수 있어요<br>
-    · 선로 등급 Lv1~5(단선 → 복선화 → 증설 3번): 노선 자리 ${CFG.lineLv.slots.join('·')}개, 시간당 열차 ${CFG.lineLv.cap.join('·')}대(고속선은 Lv2부터, 열차 +${CFG.lineLv.hsCapAdd}대). 노선 자리가 차면 그 선로를 지나는 노선을 더 만들 수 없음<br>
+    · 선로 등급 Lv1~${CFG.lineLv.cap.length}(단선 → 복선화 → 증설 ${CFG.lineLv.cap.length - 2}번): 노선 자리 ${CFG.lineLv.slots.join('·')}개, 시간당 열차 ${CFG.lineLv.cap.join('·')}대(고속선은 Lv2부터, 열차 +${CFG.lineLv.hsCapAdd}대). 노선 자리가 차면 그 선로를 지나는 노선을 더 만들 수 없음<br>
     · 🏙️ 역세권 개발: 산 역을 누르면 역 상가(소형역부터, +10%) → 환승센터(중형 이상 환승역, Lv${CFG.dev.levels[2].gate}, +25%) → 역세권 복합개발(대형 이상 환승역, Lv${CFG.dev.levels[3].gate}, +45%). 간이역은 안 됨. 그 역 승객이 늘고 들인 돈의 ${(CFG.dev.rent * 100).toFixed(2)}%가 매일 임대 수입<br>
     · 🏢 해외 사업권: 🇨🇳 중국(Lv${CFG.license.cn.gate}, ${won(CFG.license.cn.cost)}) · 🇯🇵 일본(Lv${CFG.license.jp.gate}, ${won(CFG.license.jp.cost)}). 🗺️ 지역에서 삼. 사야 그 나라 지역을 열고 열차를 살 수 있음<br>
     · 🇨🇳 중국(Lv${CFG.gate.region.cn_dongbei}): 북한 신의주(단둥과 한 역), 남양–투먼 국경으로 동북부터 차례로. 국경은 KTX와 중국 고속 동차만. 중국 선로는 중국 열차만(보통·쾌속, 고속 동차). 승객이 많지만 운임이 쌈. 노선 모양은 직선<br>
@@ -1707,7 +1707,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.86'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.87'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
