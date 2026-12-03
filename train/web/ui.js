@@ -715,12 +715,12 @@ function trackHtml(e) {
     else h += `<div class="btns" style="display:flex;gap:4px;margin-top:6px"><button class="primary" data-buysec="${sc.id}" ${G.money < price ? 'disabled' : ''}>🏷 이 선로 사기 ${won(price)}</button></div>`;
     h += '</div>';
   }
-  const btn = (what, label) => { const c = S.upgradeCost(l, what), need = CFG.gate.work[what]; return c == null ? '' : lvLocked(need) ? `<button disabled>${lockTag(need)} ${label}</button>` : `<button data-lup="${l.id}:${what}" ${G.money < c ? 'disabled' : ''}>${label} ${won(c)}</button>`; };
+  const btn = (what, label) => { const c = S.upgradeCost(l, what), need = S.lvGateOf(l, what); return c == null ? '' : lvLocked(need) ? `<button disabled>${lockTag(need)} ${label}</button>` : `<button data-lup="${l.id}:${what}" ${G.money < c ? 'disabled' : ''}>${label} ${won(c)}</button>`; };
   if (S.ownedKm(l) > 0) {
     const load = S.edgeLoad.get(e.id) || 0;
     h += `<div style="margin-top:6px">이 구간 열차 시간당 ${load.toFixed(1)}대 / 용량 ${S.edgeCap(e)}대 ${load > S.edgeCap(e) ? '<span class="tag warn">초과 → 감속</span>' : ''}</div>
       <div class="wsub">${esc(l.name)} 개량 (산 구간 ${fmt(S.ownedKm(l))}km)</div>
-      <div class="btns" style="display:flex;flex-wrap:wrap;gap:4px">${btn('elec', '⚡ 전철화') + btn('dbl', '🛤 복선화') + btn('speed', '🚀 고속화') || '<span class="muted">할 수 있는 개량이 없습니다</span>'}</div>`;
+      <div class="btns" style="display:flex;flex-wrap:wrap;gap:4px">${btn('elec', '⚡ 전철화') + btn('dbl', '🛤 복선화(선로 Lv2)') + btn('lv', `🏗 선로 증설 Lv${S.lineLv(l) + 1}`) + btn('speed', '🚀 고속화') || '<span class="muted">할 수 있는 개량이 없습니다</span>'}</div>`;
   }
   return h;
 }
@@ -977,9 +977,8 @@ function renderRegions() {
 }
 // 노선 자리(슬롯): 지금 지나는 노선 수 / 최대, 그리고 늘리기 버튼(산 구간이 있을 때)
 function slotHtml(l) {
-  const n = S.lineRoutes(l).length, m = S.slotMax(l), c = S.slotCost(l), own = S.ownedKm(l) > 0;
-  return `<span class="tag ${n >= m ? 'warn' : 'gray'}" title="이 선로를 지나는 노선 수 / 최대">노선 ${n}/${m}</span>` +
-    (own ? ` <button data-slot="${l.id}" ${G.money < c ? 'disabled' : ''} style="padding:2px 8px;font-size:12px">➕ 노선 자리 ${won(c)}</button>` : '');
+  const n = S.lineRoutes(l).length, m = S.slotMax(l), v = S.lineLv(l), cap = CFG.lineLv.cap[v - 1] + (l.kind === 'hs' ? CFG.lineLv.hsCapAdd : 0);
+  return `<span class="tag gray" title="선로 등급: 노선 자리와 시간당 열차 한도가 정해짐">선로 Lv${v}</span> <span class="tag ${n >= m ? 'warn' : 'gray'}" title="이 선로를 지나는 노선 수 / 최대">노선 ${n}/${m}</span> <span class="tag gray">시간당 열차 ${cap}대까지</span>`;
 }
 // 선로 탭: 모든 선로를 나라별로. 역 사이 선로 보유 수, 열린 곳 한 번에 사기
 const TRACK_GROUPS = [['kr', '🇰🇷 한국'], ['nk', '🇰🇵 북한'], ['link', '🌊 해저터널·국경'], ['jp', '🇯🇵 일본'], ['cn', '🇨🇳 중국']];
@@ -1006,7 +1005,7 @@ function lineHtml(l, inPanel) {
   {
     let maxLoad = 0; for (const e of l.edges) maxLoad = Math.max(maxLoad, (S.edgeLoad.get(e.id) || 0) / S.edgeCap(e));
     const own = S.ownedKm(l) > 0;
-    const btn = (what, label) => { const c = S.upgradeCost(l, what), need = CFG.gate.work[what]; return !own || c == null ? '' : lvLocked(need) ? `<button disabled>${lockTag(need)} ${label}</button>` : `<button data-lup="${l.id}:${what}" ${G.money < c ? 'disabled' : ''}>${label} ${won(c)}</button>`; };
+    const btn = (what, label) => { const c = S.upgradeCost(l, what), need = S.lvGateOf(l, what); return !own || c == null ? '' : lvLocked(need) ? `<button disabled>${lockTag(need)} ${label}</button>` : `<button data-lup="${l.id}:${what}" ${G.money < c ? 'disabled' : ''}>${label} ${won(c)}</button>`; };
     // 역 사이 선로: 가진 것 / 전체, 지금 살 수 있는 것은 한 번에 사기(하나씩은 지도에서 선로를 눌러 삼)
     const all = l.sections.length, ownN = l.sections.filter(S.secOwned).length, buy = S.buyableSecs(l);
     const lockN = l.sections.filter(sc => !S.secOwned(sc) && !sc.regions.every(r => G.unlocked.has(r))).length;
@@ -1025,7 +1024,7 @@ function lineHtml(l, inPanel) {
       <div style="margin:3px 0">${slotHtml(l)}</div>${realSpec(l)}
       <div class="btns">${secs}</div>
       ${own ? `<div class="muted">가장 붐비는 구간 ${Math.round(maxLoad * 100)}% ${maxLoad > 1 ? '<span class="tag warn">용량 초과 → 감속</span>' : ''}</div>
-      <div class="btns">${btn('elec', '⚡ 전철화')}${btn('dbl', '🛤 복선화')}${btn('speed', '🚀 고속화')}</div>` : ''}</div>`;
+      <div class="btns">${btn('elec', '⚡ 전철화')}${btn('dbl', '🛤 복선화(선로 Lv2)')}${btn('lv', `🏗 선로 증설 Lv${S.lineLv(l) + 1}`)}${btn('speed', '🚀 고속화')}</div>` : ''}</div>`;
   }
 }
 function renderBank() {
@@ -1075,14 +1074,15 @@ function renderHelp() {
     · 🚆 일반열차: 새마을호 → 누리로 → ITX-새마을 → ITX-마음 (누리로부터 전철화 선로만)<br>
     · 🚈 광역열차: 대경선 같은 지역 통근열차. 전철화 선로만. 광역열차만 태우는 <b>통근 승객</b>(4~70km)이 따로 있고, 배차가 잦을수록(10~20분) 크게 늘어납니다. 대도시 주변(대전·수도권·광주·부산)에서 유리. 노선 카드에서 통근 승객과 하루 통근 수요, 배차를 줄이면 얼마나 늘지, 역 카드에서 그 역의 통근 수요와 최대치를 볼 수 있음<br>
     · 🕛 기차는 5시~24시 운행(첫차 5:30, 막차 23:00)하고 시간표는 없습니다. 노선마다 가진 열차로 고른 간격으로 다니고, 승객은 운행 시간 내내 고르게 옵니다(출퇴근 피크 없음)<br>
-    · 🛤 선로는 모두 구형(일반선: 비전철·단선·100km/h, 고속선: 250km/h)으로 시작. 🔧 선로에서 전철화(Lv${CFG.gate.work.elec}) · 복선화(Lv${CFG.gate.work.dbl}) · 고속화(Lv${CFG.gate.work.speed})로 개량. 광역·KTX·ITX는 전철화가 필요하고, 단선은 시간당 ${CFG.capSingle}대까지<br>
+    · 🛤 선로는 모두 구형(일반선: 비전철·단선·100km/h, 고속선: 250km/h)으로 시작. 🔧 선로에서 전철화(Lv${CFG.gate.work.elec}) · 복선화(Lv${CFG.gate.work.dbl}) · 선로 증설(Lv${CFG.lineLv.gate[2]}~${CFG.lineLv.gate[4]}) · 고속화(Lv${CFG.gate.work.speed})로 개량. 광역·KTX·ITX는 전철화가 필요<br>
+    · 선로 등급 Lv1~5(단선 → 복선화 → 증설 3번): 노선 자리 ${CFG.lineLv.slots.join('·')}개, 시간당 열차 ${CFG.lineLv.cap.join('·')}대(고속선은 Lv2부터, 열차 +${CFG.lineLv.hsCapAdd}대). 노선 자리가 차면 그 선로를 지나는 노선을 더 만들 수 없음<br>
     · 🏙️ 역세권 개발: 산 역을 누르면 역 상가(소형역부터, +10%) → 환승센터(중형 이상 환승역, Lv${CFG.dev.levels[2].gate}, +25%) → 역세권 복합개발(대형 이상 환승역, Lv${CFG.dev.levels[3].gate}, +45%). 간이역은 안 됨. 그 역 승객이 늘고 들인 돈의 ${(CFG.dev.rent * 100).toFixed(2)}%가 매일 임대 수입<br>
     · 🏢 해외 사업권: 🇨🇳 중국(Lv${CFG.license.cn.gate}, ${won(CFG.license.cn.cost)}) · 🇯🇵 일본(Lv${CFG.license.jp.gate}, ${won(CFG.license.jp.cost)}). 🗺️ 지역에서 삼. 사야 그 나라 지역을 열고 열차를 살 수 있음<br>
     · 🇨🇳 중국(Lv${CFG.gate.region.cn_dongbei}): 북한 신의주–단둥, 남양–투먼 국경으로 동북부터 차례로. 국경은 KTX와 중국 고속 동차만. 중국 선로는 중국 열차만(보통·쾌속, 고속 동차). 통근 승객(광역열차)은 한국에만. 승객이 많지만 운임이 쌈. 노선 모양은 직선<br>
     · 🌊 한일 해저터널(Lv${CFG.gate.tunnel}, ${won(CFG.tunnel.cost)}, ${CFG.tunnel.days}일): 🗺️ 지역에서 공사. 개통하면 일본 지역을 규슈부터 차례로 열 수 있음. 터널은 KTX·신칸센만, 일본 선로는 일본 열차만(보통·쾌속, 특급, 신칸센)<br>
     · 🚄 고속열차: KTX → KTX-산천 → KTX-이음 → KTX-청룡. 고속선과 전철화된 일반선<br>
     · 선로 색: 파랑 = 고속선(KTX만), 초록 = 전철 일반선, 갈색 점선 = 비전철 일반선(완행열차·새마을호만). 노선을 누르면 지나는 선로 종류가 색 띠와 km로 나옵니다<br>
-    · 선로마다 시간당 다닐 수 있는 열차 수가 정해져 있습니다(단선 ${CFG.capSingle} · 복선 ${CFG.capDouble} · 고속선 ${CFG.capHs}). 넘치면 빨갛게 표시되고 느려집니다<br>
+    · 선로마다 시간당 다닐 수 있는 열차 수가 정해져 있습니다(선로 등급에 따라 ${CFG.lineLv.cap.join('·')}대, 고속선 +${CFG.lineLv.hsCapAdd}). 넘치면 빨갛게 표시되고 느려집니다<br>
     · 역 모양 = 실제 하루 승차 인원(2025, 코레일): 점 간이역(200명 미만) · 동그라미 소형(200~) · 두 줄 동그라미 중형(1,000~) · 네모 대형(4,000~) · 두 줄 네모 초대형(12,000~). 게임 승객 1명 = 실제 ${Math.round(1 / CFG.demandScale)}명<br>
     · 역을 누르면 그 역 사람들이 가고 싶은 곳이 나옵니다. 아직 안 열린 지역으로 가려는 사람이 많으면 지역을 여세요<br>
     · 열차가 더 필요한지: 노선 카드 맨 위 판정을 보세요. 🔴 만석 = 열차 추가나 큰 등급, 🟠 배차 간격이 김 = 열차 추가, 🟡 남음 = 1대 빼도 됨, 🟢 적당<br>
@@ -1672,7 +1672,6 @@ document.addEventListener('click', e => {
   else if (d.borrow) { const r = S.borrow(d.borrow === 'max' ? Infinity : +d.borrow); check(r, r.amount ? `${won(r.amount)}을 빌렸습니다` : ''); }
   else if (d.repay) { const r = S.repay(d.repay === 'max' ? Infinity : +d.repay); check(r, r.amount ? `${won(r.amount)}을 갚았습니다` : ''); }
   else if (d.newgame) { showHome(); renderSlots('new'); }
-  else if (d.slot) check(S.buySlot(lines.find(l => l.id === d.slot)), '노선 자리를 늘렸습니다');
   else if (d.lup) { const [id, what] = d.lup.split(':'); check(S.upgradeLine(lines.find(l => l.id === id), what), '공사를 마쳤습니다'); }
 });
 $('depot').addEventListener('click', e => {
@@ -1690,7 +1689,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.70'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.71'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });

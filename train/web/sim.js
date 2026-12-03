@@ -76,9 +76,9 @@ const CFG = {
   avgSpeedFactor: { conv: 0.72, hs: 0.8 }, // 최고속도 대비 평균 속도
   // 선로 용량: 한 시간에 지나갈 수 있는 열차 수(양방향 합). 넘치면 그만큼 느려짐
   capSingle: 4, capDouble: 16, capHs: 24,
-  // 선로마다 지나갈 수 있는 노선 수(슬롯): 단선 2·복선 4·고속선 4 + 산 슬롯. 슬롯은 계속 살 수 있고 하나 살 때마다 1.5배씩 비싸짐
-  //  슬롯 값 = 그 선로에서 내가 산 구간의 기본값(개량 빼고, 지역 단가 포함) × 0.5 × 1.5^(산 개수), 최소 100만원
-  slots: { single: 2, double: 4, hs: 4, mul: 0.5, grow: 1.5, min: 1_000_000 },
+  // 선로 등급 Lv1~5: 노선 자리(지나갈 수 있는 노선 수)와 시간당 열차 한도. Lv1 단선 → Lv2 복선화 → Lv3~5 선로 증설
+  //  고속선은 Lv2(복선)부터, 열차 한도 +8. 증설 비용 = 복선화 비용 × cost, 회사 레벨 gate부터
+  lineLv: { slots: [2, 4, 6, 8, 10], cap: [4, 16, 20, 24, 32], hsCapAdd: 8, cost: [0, 0, 1, 1.5, 2], gate: [1, 2, 5, 8, 11] },
   // 선로 개량 비용(km당)
   // 선로는 모두 구형으로 시작: 일반선은 비전철·단선·최고 100km/h, 고속선은 250km/h. 돈을 벌어 전철화·복선화·고속화(real = 실제 선로 사양)
   track: { convVmax: 100, hsVmax: 250 },
@@ -334,12 +334,14 @@ const devMul = s => CFG.dev.levels[devLvl(s)].mul; // 역세권 개발로 늘어
 const lineElec = l => l.elec || !!G.lineUp[l.id]?.elec;
 const lineDbl = l => l.dbl || !!G.lineUp[l.id]?.dbl;
 const lineVmax = l => l.vmax + (G.lineUp[l.id]?.speed || 0);
+// 선로 등급(1~5): 단선 1, 복선(고속선 포함) 2, 증설 3~5
+const lineLv = l => Math.max(l.kind === 'hs' || lineDbl(l) ? 2 : 1, G.lineUp[l.id]?.lv || 0);
 const edgeOpen = e => isOpen(stations[e.a]) && isOpen(stations[e.b]);
 const edgeOwned = e => e.secs.every(sc => G.ownedSecs.has(sc.id));
 const stOwned = s => G.ownedSt.has(typeof s === 'number' ? s : s.id);
 // 구간 평균 속도(km/h): 최고속도 그대로 계속 달리지는 못함(곡선·분기기·신호)
 function edgeSpeed(e, vmax) { return Math.min(vmax, lineVmax(e.line)) * CFG.avgSpeedFactor[e.line.kind]; }
-function edgeCap(e) { return e.line.kind === 'hs' ? CFG.capHs : lineDbl(e.line) ? CFG.capDouble : CFG.capSingle; }
+function edgeCap(e) { const L = CFG.lineLv; return L.cap[lineLv(e.line) - 1] + (e.line.kind === 'hs' ? L.hsCapAdd : 0); }
 
 const kindOf = t => CFG.kinds[t.kind];
 const tierOf = t => kindOf(t).levels[t.lvl];
@@ -409,24 +411,12 @@ function addRoute(kind, stops, name) {
 }
 // ── 노선 슬롯: 선로마다 지나갈 수 있는 노선 수 ──
 const lineRoutes = (l, except) => G.routes.filter(r => r !== except && r.legs.some(g => g.edges.some(e => e.line === l)));
-function slotBase(l) { const C = CFG.slots; return l.kind === 'hs' ? C.hs : lineDbl(l) ? C.double : C.single; }
-const slotMax = l => slotBase(l) + (G.lineSlots[l.id] || 0);
-function slotCost(l) {
-  const C = CFG.slots, base = l.sections.filter(secOwned).reduce((a, sc) => a + sc.km * CFG.secPerKm[l.kind] * infMul(sc.region), 0);
-  return Math.max(C.min, r100k(base * C.mul * Math.pow(C.grow, G.lineSlots[l.id] || 0)));
-}
-function buySlot(l) {
-  if (!ownedKm(l)) return { err: '산 구간이 없습니다' };
-  const c = slotCost(l);
-  if (G.money < c) return { err: '돈이 부족합니다' };
-  G.money -= c; G.today.bought += c;
-  G.lineSlots[l.id] = (G.lineSlots[l.id] || 0) + 1;
-  return {};
-}
+const slotBase = l => CFG.lineLv.slots[lineLv(l) - 1];
+const slotMax = l => slotBase(l) + (G.lineSlots[l.id] || 0); // lineSlots: 예전 저장에서 이미 있던 노선이 들어가도록 준 자리
 // 이 정차역들로 노선을 만들(바꿀) 때 슬롯이 모자란 선로가 있으면 이유
 function slotErr(legs, except) {
   const ls = new Set(); for (const g of legs) for (const e of g.edges) ls.add(e.line);
-  for (const l of ls) { const n = lineRoutes(l, except).length; if (n >= slotMax(l)) return `${l.name}의 노선 자리가 가득 찼습니다(${n}/${slotMax(l)}). 🔧 선로 탭에서 노선 자리를 늘리세요`; }
+  for (const l of ls) { const n = lineRoutes(l, except).length; if (n >= slotMax(l)) return `${l.name}의 노선 자리가 가득 찼습니다(${n}/${slotMax(l)}). 🔧 선로 탭에서 선로 등급을 올리세요(복선화·선로 증설)`; }
   return null;
 }
 function routeTitle(r) { return r.name || `${stations[r.stops[0]].name}–${stations[r.stops[r.stops.length - 1]].name}`; }
@@ -1320,6 +1310,7 @@ function sectionPrice(sec) {
   let per = CFG.secPerKm[l.kind];
   if (u.elec && !l.elec) per += CFG.elecPerKm;           // 이미 개량한 노선이면 이 구간 개량비도
   if (u.dbl && !l.dbl) per += CFG.dblPerKm;
+  for (let v = 3; v <= (u.lv || 0); v++) per += CFG.dblPerKm * CFG.lineLv.cost[v - 1]; // 증설한 선로면 증설비도
   if (u.speed) per += u.speed / CFG.speedStep * CFG.speedPerKm * (l.kind === 'hs' ? CFG.speedHsMul : 1);
   return Math.max(CFG.secMin, r100k(sec.km * per * infMul(sec.region)));
 }
@@ -1488,10 +1479,13 @@ function workCost(secs, what) {
   const per = what === 'elec' ? CFG.elecPerKm : what === 'dbl' ? CFG.dblPerKm : CFG.speedPerKm * (secs[0]?.line.kind === 'hs' ? CFG.speedHsMul : 1);
   return Math.round(secs.reduce((a, sc) => a + sc.km * per * infMul(sc.region), 0) / 100_000) * 100_000;
 }
+// 개량에 필요한 회사 레벨(선로 증설은 다음 등급마다 다름)
+function lvGateOf(l, what) { return what === 'lv' ? CFG.lineLv.gate[Math.min(4, lineLv(l))] : CFG.gate.work[what] || 1; }
 function upgradeCost(l, what) {
   const own = l.sections.filter(secOwned);
   if (what === 'elec') return lineElec(l) ? null : workCost(own, 'elec');
   if (what === 'dbl') return l.kind === 'hs' || lineDbl(l) ? null : workCost(own, 'dbl');
+  if (what === 'lv') { const v = lineLv(l); return v < 2 || v >= 5 ? null : Math.round(workCost(own, 'dbl') * CFG.lineLv.cost[v] / 100_000) * 100_000; }
   if (what === 'speed') { const hs = l.kind === 'hs'; return lineVmax(l) + CFG.speedStep > (hs ? CFG.speedMaxHs : CFG.speedMax) ? null : workCost(own, 'speed'); }
   return null;
 }
@@ -1505,12 +1499,12 @@ function upkeepPerDay() {
 function upgradeLine(l, what) {
   const c = upgradeCost(l, what);
   if (c == null) return { err: '할 수 없는 개량입니다' };
-  { const e = lvErr(CFG.gate.work[what] || 1); if (e) return { err: e }; }
+  { const e = lvErr(lvGateOf(l, what)); if (e) return { err: e }; }
   if (!ownedKm(l)) return { err: '산 구간이 없습니다' };
   if (G.money < c) return { err: '돈이 부족합니다' };
   G.money -= c; G.today.bought += c;
   const u = G.lineUp[l.id] = G.lineUp[l.id] || {};
-  if (what === 'speed') u.speed = (u.speed || 0) + CFG.speedStep; else u[what] = true;
+  if (what === 'speed') u.speed = (u.speed || 0) + CFG.speedStep; else if (what === 'lv') u.lv = lineLv(l) + 1; else u[what] = true;
   for (const r of G.routes) r.legs = buildLegs(r.kind, r.stops) || r.legs; // 더 빠른 길이 생겼을 수 있음
   rebuildNetwork();
   return {};
@@ -1578,7 +1572,13 @@ function deserialize(s) {
   G.routes = [];
   for (const r of o.routes) { const legs = buildLegs(r.kind, r.stops); if (legs) G.routes.push({ ...r, legs }); }
   // 노선 슬롯이 생기기 전 저장: 이미 있는 노선이 들어가도록 모자란 만큼 슬롯을 줌
-  for (const l of lines) { const n = lineRoutes(l).length; if (n > slotMax(l)) G.lineSlots[l.id] = (G.lineSlots[l.id] || 0) + n - slotMax(l); }
+  // 예전에 돈 주고 산 노선 자리(v0.67~0.70) → 그만큼 선로 등급으로(복선 이상인 선로만)
+  for (const [id, k] of Object.entries(o.lineSlots || {})) {
+    const l = lines.find(x => x.id === id); if (!l || !(k > 0) || lineLv(l) < 2) continue;
+    const want = 4 + k, u = G.lineUp[l.id] = G.lineUp[l.id] || {};
+    while (lineLv(l) < 5 && slotBase(l) < want) u.lv = lineLv(l) + 1;
+  }
+  G.lineSlots = {}; for (const l of lines) { const n = lineRoutes(l).length; if (n > slotMax(l)) G.lineSlots[l.id] = n - slotBase(l); }
   G.trains = [];
   for (const t of o.trains) {
     const r = G.routes.find(x => x.no === t.route);
@@ -1606,7 +1606,7 @@ function setupNewGame() {
   rebuildNetwork();
 }
 
-root.SIM = { buyableSecs, legacySecs, lineRoutes, slotBase, slotMax, slotCost, buySlot, slotErr, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
+root.SIM = { buyableSecs, legacySecs, lineRoutes, slotBase, slotMax, slotErr, lineLv, lvGateOf, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
   sectionPrice, buySection, missingSections, buySections, ownedKm, regionName, toKm, distKm, isOpen, lineElec, lineDbl, lineVmax, edgeOpen, edgeCap,
   kindOf, tierOf, needsElec, edgeAllowed, findPath, buildLegs, addRoute, routeTitle, routeKm, routeHasNonElec, routeOpen, routeTrains,
   legMinutes, edgeSpeed, cycleMinutes, headway, rideMinutes, rideKm, rebuildNetwork, planFrom, hourShare, peakAt, tick, satPct, closeDay, startNextDay,
