@@ -34,6 +34,20 @@ export function pointAlong(pts: Pt[], frac: number): Pt {
   return { ...pts[pts.length - 1] }
 }
 
+/** 꺾인 선에서 frac 위치의 진행 방향(라디안). */
+export function angleAlong(pts: Pt[], frac: number): number {
+  let left = Math.min(1, Math.max(0, frac)) * polylineLength(pts)
+  let last = 0
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i]
+    const len = Math.hypot(b.x - a.x, b.y - a.y)
+    if (len > 0) last = Math.atan2(b.y - a.y, b.x - a.x)
+    if (left <= len && len > 0) return last
+    left -= len
+  }
+  return last
+}
+
 function distToPiece(px: number, py: number, a: Pt, b: Pt) {
   const dx = b.x - a.x, dy = b.y - a.y
   const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy || 1)))

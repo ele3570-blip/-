@@ -1,4 +1,4 @@
-import { octiPoints, pointAlong, distToPolyline, polylineLength } from '../src/render/lines'
+import { octiPoints, pointAlong, angleAlong, distToPolyline, polylineLength } from '../src/render/lines'
 
 const slopes = (pts: { x: number; y: number }[]) =>
   pts.slice(1).map((p, i) => {
@@ -48,4 +48,10 @@ test('chooseBends: 땅 위를 더 많이 지나가는 꺾임을 고른다', () =
   expect(segmentPoints('pyongyang-sinuiju')).toEqual(octi2(a.x, a.y, b.x, b.y, false))
   chooseBends(() => true)
   expect(segmentPoints('pyongyang-sinuiju')).toEqual(diag)
+})
+
+test('angleAlong: 꺾인 선의 각 부분에서 진행 방향', () => {
+  const pts = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }]
+  expect(angleAlong(pts, 0.25)).toBeCloseTo(0)
+  expect(angleAlong(pts, 0.75)).toBeCloseTo(Math.PI / 2)
 })
