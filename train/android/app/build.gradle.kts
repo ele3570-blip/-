@@ -16,8 +16,8 @@ android {
         applicationId = "kr.railgame.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 83
-        versionName = "0.83"
+        versionCode = 84
+        versionName = "0.84"
     }
     signingConfigs {
         if (ksProps.isNotEmpty()) create("release") {
@@ -25,6 +25,23 @@ android {
             storePassword = ksProps.getProperty("storePassword")
             keyAlias = ksProps.getProperty("keyAlias")
             keyPassword = ksProps.getProperty("keyPassword")
+        }
+    }
+    // 두 가지 앱: normal(일반) · dev(개발자용: dev.html로 시작, 속도 30·100배 등. 따로 설치되도록 id 뒤에 .dev)
+    buildFeatures { buildConfig = true; resValues = true }
+    flavorDimensions += "mode"
+    productFlavors {
+        create("normal") {
+            dimension = "mode"
+            resValue("string", "app_name", "전국 철도 경영")
+            buildConfigField("String", "START_PAGE", "\"index.html\"")
+        }
+        create("dev") {
+            dimension = "mode"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            resValue("string", "app_name", "전국 철도 경영 (개발자용)")
+            buildConfigField("String", "START_PAGE", "\"dev.html\"")
         }
     }
     buildTypes {
@@ -39,7 +56,7 @@ android {
 }
 
 val copyWeb by tasks.registering(Copy::class) {
-    from(rootProject.file("../web")) { include("*.html", "*.js", "*.png", "*.json"); exclude("dev.html") } // 개발자용 페이지는 앱에 안 넣음
+    from(rootProject.file("../web")) { include("*.html", "*.js", "*.png", "*.json") } // dev.html도 넣음(개발자용 앱이 씀)
     into(layout.buildDirectory.dir("webassets/www"))
 }
 tasks.named("preBuild") { dependsOn(copyWeb) }

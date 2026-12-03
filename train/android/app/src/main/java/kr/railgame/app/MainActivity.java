@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         web.setOnLongClickListener(v -> true);   // 길게 눌러 글자 선택되는 것 막기
 
         if (saved != null) web.restoreState(saved);
-        else web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
+        else web.loadUrl("https://appassets.androidplatform.net/assets/www/" + BuildConfig.START_PAGE); // 일반: index.html, 개발자용: dev.html
     }
 
     // 뒤로 가기: 게임 안에서 열린 창부터 닫고, 닫을 게 없으면 앱 종료
