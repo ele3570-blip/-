@@ -3,7 +3,7 @@
 - 노선은 고속철 큰 줄기만, 모양은 역끼리 직선(× 선형 보정). 큰 도시는 역 하나로 묶고(베이징·상하이 등) 사이에 중소 도시 역
 - 역 위치: 도시 중심 대략 좌표(경도, 위도)
 - 승객: 역별 공개 자료가 없어 도시 인구(대략, 만 명)로 추정 → 인구^FLATTEN 비율로 나눠 중국 전체 = 한국 전체 × TOTAL_RATIO
-- 성(省) 경계: geoBoundaries CHN ADM1(geoBoundaries·Wikimedia Commons, Public Domain)을 단순화 → train/data/raw/chn_adm1.geojson
+- 성(省) 경계: Natural Earth 10m admin-1(Public Domain, 홍콩·마카오 포함)을 0.008° 단순화 → train/data/raw/chn_adm1.geojson (예전 geoBoundaries 판은 위키미디어 백지도 SVG를 따라 그린 것이라 해안·성 경계가 틀렸음)
 - 국경 연결: 신의주–단둥(압록강), 남양–투먼(두만강). KTX와 중국 고속 동차만 넘을 수 있음
 """
 TOTAL_RATIO = 1.5
