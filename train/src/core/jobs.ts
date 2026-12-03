@@ -88,8 +88,7 @@ export function loadJob(s: GameState, trainId: number, jobId: number, now: numbe
   const job = s.jobs.find(j => j.id === jobId)
   if (!job || !('station' in job.at) || job.at.station !== t.at) return fail('jobNotHere')
   if (freeCars(s, trainId, job.kind === 'passenger') <= 0) return fail('noFreeCar')
-  job.at = { train: trainId }
-  if (!job.carriers.includes(trainId)) job.carriers.push(trainId)
+  job.at = { train: trainId } // 실어 나른 기차(carriers)는 출발할 때 기록한다(trains.sendTrain)
   return OK
 }
 

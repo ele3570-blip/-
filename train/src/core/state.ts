@@ -1,6 +1,6 @@
 import { CFG } from './config'
-import { SEGMENTS } from './data'
-import type { GameState } from './types'
+import { SEGMENTS, STATIONS } from './data'
+import { CRATE_TIERS, TRAIN_TYPES, type GameState } from './types'
 
 export function newGame(now: number, seed = Math.floor(Math.random() * 2 ** 31)): GameState {
   const stations: GameState['stations'] = {}
@@ -40,9 +40,35 @@ export function deserialize(str: string | null, now: number): GameState {
   if (!str) return newGame(now)
   try {
     const parsed = JSON.parse(str)
-    if (parsed && typeof parsed === 'object' && parsed.version === 1 && Array.isArray(parsed.trains)) return parsed as GameState
+    if (isValidState(parsed)) return parsed
   } catch {
     // 깨진 저장 데이터는 버리고 새로 시작한다
   }
   return newGame(now)
+}
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
+const stationIds = new Set(STATIONS.map(s => s.id))
+
+/** 저장 데이터의 모양을 검사한다. 하나라도 어긋나면 새 게임으로 시작한다. */
+function isValidState(x: unknown): x is GameState {
+  if (!isObj(x) || x.version !== 1) return false
+  for (const k of ['seed', 'rngState', 'lastTick', 'nextJobId', 'nextTrainId', 'coins', 'tickets']) if (!isNum(x[k])) return false
+  if (!Array.isArray(x.regions) || !Array.isArray(x.trains) || !Array.isArray(x.jobs)) return false
+  if (!isObj(x.stations) || !Object.keys(x.stations).every(id => stationIds.has(id) && isObj((x.stations as Record<string, unknown>)[id]))) return false
+  if (!isObj(x.nextSpawnAt) || !isObj(x.tracks) || !SEGMENTS.every(seg => isNum((x.tracks as Record<string, unknown>)[seg.id]))) return false
+  for (const t of x.trains) {
+    if (!isObj(t) || !isNum(t.id) || !TRAIN_TYPES.includes(t.type as never) || !stationIds.has(t.at as string)) return false
+    if (!Array.isArray(t.cars) || !Array.isArray(t.route) || !isObj(t.upgrades) || !isNum(t.fuelKm) || !isNum(t.fuelUpdatedAt)) return false
+  }
+  for (const j of x.jobs) if (!isObj(j) || !isObj(j.at) || !Array.isArray(j.carriers) || !stationIds.has(j.to as string)) return false
+  const inv = x.inventory
+  if (!isObj(inv) || !Array.isArray(inv.locomotives) || !Array.isArray(inv.fuelCars) || !isNum(inv.passengerCars) || !isNum(inv.cargoCars)) return false
+  if (!isObj(inv.parts) || !TRAIN_TYPES.every(t => isNum((inv.parts as Record<string, unknown>)[t]))) return false
+  if (!isObj(inv.crates) || !CRATE_TIERS.every(t => isNum((inv.crates as Record<string, unknown>)[t]))) return false
+  const m = x.missions
+  if (!isObj(m) || typeof m.day !== 'string' || !Array.isArray(m.daily) || !Array.isArray(m.achievements) || !isObj(m.stats)) return false
+  if (!isObj(m.stats.deliveredTo)) return false
+  return true
 }

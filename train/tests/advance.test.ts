@@ -2,6 +2,7 @@ import { newGame } from '../src/core/state'
 import { advance } from '../src/core/advance'
 import { setRoute, sendTrain, currentFuel } from '../src/core/trains'
 import { jobsAt, storageCapacity } from '../src/core/jobs'
+import { localDay } from '../src/core/missions'
 
 const MIN = 60_000
 const T0 = new Date(2026, 11, 3, 12).getTime()
@@ -37,12 +38,28 @@ test('적재 칸이 차 있다가 비면 그때부터 3분 뒤에 생긴다', ()
   advance(s, T0 + 63 * MIN)
   expect(jobsAt(s, 'seoul')).toHaveLength(1)
 })
-test('시계를 거꾸로(now < lastTick): 상태 변화 없음', () => {
+test('시계를 조금 거꾸로(now < lastTick): 일감·보상이 두 번 생기지 않는다', () => {
   const s = newGame(T0, 1)
   advance(s, T0 + 10 * MIN)
-  const before = structuredClone(s)
+  const jobs = s.jobs.length, coins = s.coins, tickets = s.tickets
   advance(s, T0 + 5 * MIN)
-  expect(s).toEqual(before)
+  expect(s.jobs.length).toBe(jobs)
+  expect(s.coins).toBe(coins)
+  expect(s.tickets).toBe(tickets)
+})
+test('시계가 1년 앞섰다가 돌아와도 게임이 멈추지 않는다', () => {
+  const s = newGame(T0, 1)
+  const YEAR = 365 * 24 * 60 * MIN
+  advance(s, T0 + YEAR)
+  s.jobs = []
+  setRoute(s, 1, ['seoul-daejeon', 'daejeon-daegu', 'daegu-busan'], T0 + 10 * MIN)
+  advance(s, T0 + 10 * MIN)
+  expect(s.lastTick).toBe(T0 + 10 * MIN)
+  expect(jobsAt(s, 'seoul').length).toBeGreaterThan(0)
+  expect(sendTrain(s, 1, 'busan', T0 + 10 * MIN)).toEqual({ ok: true })
+  advance(s, T0 + 25 * MIN)
+  expect(s.trains[0].at).toBe('busan')
+  expect(s.missions.day).toBe(localDay(T0 + YEAR))
 })
 test('advance를 같은 now로 두 번: 두 번째는 변화 없음', () => {
   const s = newGame(T0, 1)

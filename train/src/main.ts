@@ -1,5 +1,5 @@
 import { Application, Container } from 'pixi.js'
-import { deserialize, serialize } from './core/state'
+import { deserialize, newGame, serialize } from './core/state'
 import { advance } from './core/advance'
 import { sendTrain } from './core/trains'
 import { createMap } from './render/map'
@@ -11,8 +11,14 @@ import type { UISelection } from './ui/context'
 import type { StationId } from './core/data'
 
 const SAVE_KEY = 'train-save'
-const state = deserialize(localStorage.getItem(SAVE_KEY), Date.now())
-advance(state, Date.now())
+let state = deserialize(localStorage.getItem(SAVE_KEY), Date.now())
+try {
+  advance(state, Date.now())
+} catch {
+  // 검사를 통과했는데도 처리 중 오류가 나는 저장은 버리고 새로 시작한다
+  state = newGame(Date.now())
+  advance(state, Date.now())
+}
 const save = () => localStorage.setItem(SAVE_KEY, serialize(state))
 
 const app = new Application()

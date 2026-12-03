@@ -30,3 +30,18 @@ test('deserialize(null) / 깨진 JSON / version 2 → 새 게임, 예외 없음'
     expect(s.lastTick).toBe(500)
   }
 })
+
+import { advance } from '../src/core/advance'
+test('겉모양만 맞고 속이 깨진 저장(역·미션 없음)도 새 게임으로, advance가 멈추지 않는다', () => {
+  const broken = [
+    JSON.stringify({ version: 1, trains: [] }),
+    JSON.stringify({ ...newGame(0, 1), missions: undefined }),
+    JSON.stringify({ ...newGame(0, 1), stations: { nowhere: { level: 1, facilities: [] } } }),
+    JSON.stringify({ ...newGame(0, 1), inventory: { parts: {} } }),
+  ]
+  for (const str of broken) {
+    const s = deserialize(str, 1000)
+    expect(s.coins).toBe(1000)
+    expect(() => advance(s, 2000)).not.toThrow()
+  }
+})

@@ -62,6 +62,8 @@ export function sendTrain(s: GameState, trainId: number, to: StationId, now: num
   t.fuelKm = fuel - need
   t.fuelUpdatedAt = now
   t.trip = { path: p.path, km: p.km, departAt: now, arriveAt: now + (p.km / speedKmPerMin(t)) * 60_000 }
+  // 실제로 싣고 출발해야 그 일감을 나른 기차로 친다(환승 보너스)
+  for (const j of s.jobs) if ('train' in j.at && j.at.train === t.id && !j.carriers.includes(t.id)) j.carriers.push(t.id)
   return OK
 }
 

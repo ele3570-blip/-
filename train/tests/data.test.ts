@@ -24,8 +24,8 @@ test('모든 역이 서로 이어져 있다(하나의 연결 그래프)', () => 
   }
   expect(seen.size).toBe(28)
 })
-test('점선으로 그리는 바다 구간은 광주-제주뿐(부산-후쿠오카는 해저터널로 실선)', () => {
-  expect(SEGMENTS.filter(s => s.sea).map(s => s.id).sort()).toEqual(['gwangju-jeju'])
+test('바다 구간도 모두 실선(점선 구간 없음)', () => {
+  expect(SEGMENTS.filter(s => s.sea).map(s => s.id).sort()).toEqual([])
 })
 test('동아시아만 available=true', () => {
   expect(REGIONS.filter(r => r.available).map(r => r.id)).toEqual(['eastasia'])
