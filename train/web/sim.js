@@ -222,7 +222,7 @@ const regionName = Object.fromEntries(D.regions.map(r => [r.id, r.name]));
 const lines = D.lines.map(l => {
   const o = { ...l, real: { elec: l.elec, dbl: l.dbl, vmax: l.vmax } };
   const c = l.country || 'kr';
-  if (c !== 'tunnel' && c !== 'border') { // 해저터널·국경 철도는 그대로
+  if (c !== 'tunnel') { // 해저터널만 그대로(국경 철도도 비전철로 시작: KTX·중국 고속 동차가 넘으려면 전철화)
     if (l.kind === 'hs') o.vmax = Math.min(l.vmax, CFG.track.hsVmax);
     else { o.elec = false; o.dbl = false; o.vmax = Math.min(l.vmax, CFG.track.convVmax); }
   }
@@ -1515,7 +1515,7 @@ const SAVE_KEY = 'korea-rail-save-v3'; // v3: 동대구역 + 무궁화 1대로 �
 function serialize() {
   return JSON.stringify({
     kindsVer: 2, money: G.money, totalRev: G.totalRev, shownLevel: G.shownLevel, debt: G.debt, negDays: G.negDays, over: G.over, day: G.day, rep: G.rep, unlocked: [...G.unlocked], lineUp: G.lineUp, lineSlots: G.lineSlots, ownedSecs: [...G.ownedSecs], ownedSt: [...G.ownedSt],
-    nextRouteNo: G.nextRouteNo, nextTrainId: G.nextTrainId, history: G.history, tunnel: G.tunnel, licenses: [...G.licenses], stDev: G.stDev, trackVer: 2,
+    nextRouteNo: G.nextRouteNo, nextTrainId: G.nextTrainId, history: G.history, tunnel: G.tunnel, licenses: [...G.licenses], stDev: G.stDev, trackVer: 3,
     mon: G.mon,
     routes: G.routes.map(r => ({ no: r.no, kind: r.kind, color: r.color, stops: r.stops, name: r.name, mon: r.mon, tt: r.tt, yest: r.yest, yestB: r.yestB, yestN: r.yestN, yestRev: r.yestRev, yestCost: r.yestCost, recHist: r.recHist, recShown: r.recShown })), // 어제 기록·추천 열차 수
     trains: G.trains.map(t => ({ id: t.id, no: t.no, kind: t.kind, lvl: t.lvl, route: t.route.no, i: t.i, dir: t.dir, paid: t.paid })),
@@ -1566,6 +1566,8 @@ function deserialize(s) {
       if (l.real.dbl && !l.dbl) u.dbl = true;
       const want = l.real.vmax + (u.speed || 0); if (want > l.vmax) u.speed = want - l.vmax;
     }
+    // 국경 철도가 전철로 시작하던 저장(v0.71까지): 산 국경 철도는 전철화한 것으로(넘던 KTX 노선이 끊기지 않게)
+    if (!(o.trackVer >= 3)) for (const l of lines) if (l.country === 'border' && l.sections.some(sc => G.ownedSecs.has(sc.id))) (G.lineUp[l.id] = G.lineUp[l.id] || {}).elec = true;
     // 사업권이 생기기 전 저장: 이미 연 중국·일본 지역이나 그 나라 열차가 있으면 사업권을 가진 것으로
     for (const r of G.unlocked) { const lc = licenseOf(r); if (lc) G.licenses.add(lc); }
     for (const t of [...(o.trains || []), ...(o.depot || [])]) { const c = CFG.kinds[t.kind]?.country; if (CFG.license[c]) G.licenses.add(c); } }
