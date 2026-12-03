@@ -100,12 +100,12 @@ const TRACK = {
 const trackType = e => e.line.kind === 'hs' ? 'hs' : S.lineElec(e.line) ? 'elec' : 'diesel';
 // 지역 모양(km 좌표)과 색. 열린 지역은 지역마다 다른 옅은 색, 닫힌 지역은 회색 빗금
 const REGION_COLOR = { daegu: '#fde2e4', gyeongbuk_e: '#fff1c1', gyeongbuk_n: '#e2f0cb', busan: '#cde7f0', gyeongnam: '#d8f3dc',
-  chungcheong: '#ffe5d0', chungbuk: '#e4dcf5', capital: '#fbd6e8', gangwon: '#d3f0e8', jeonbuk: '#f6eac2', jeonnam: '#dbe7fb',
+  chungcheong: '#ffe5d0', chungbuk: '#e4dcf5', capital: '#fbd6e8', gangwon: '#d3f0e8', jeonbuk: '#f6eac2', jeonnam: '#dbe7fb', jeju: '#fde7c8',
   nk_hwanghae: '#e9f5d0', nk_pyongyang: '#fde0d2', nk_pyongbuk: '#d9ecf7', nk_east: '#efe0f7', nk_north: '#fff0d6',
   jp_kyushu: '#fde2e4', jp_chugoku: '#e2f0cb', jp_shikoku: '#cde7f0', jp_kansai: '#ffe5d0', jp_chubu: '#e4dcf5', jp_kanto: '#fbd6e8', jp_tohoku: '#d3f0e8', jp_hokkaido: '#dbe7fb',
   cn_dongbei: '#fde2e4', cn_huabei: '#fff1c1', cn_huadong: '#e2f0cb', cn_huazhong: '#ffe5d0', cn_huanan: '#cde7f0', cn_xibei: '#f6eac2', cn_xinan: '#e4dcf5' };
 const REGION_INK = { daegu: '#be123c', gyeongbuk_e: '#a16207', gyeongbuk_n: '#4d7c0f', busan: '#0e7490', gyeongnam: '#15803d',
-  chungcheong: '#c2410c', chungbuk: '#6d28d9', capital: '#be185d', gangwon: '#0f766e', jeonbuk: '#a16207', jeonnam: '#1d4ed8',
+  chungcheong: '#c2410c', chungbuk: '#6d28d9', capital: '#be185d', gangwon: '#0f766e', jeonbuk: '#a16207', jeonnam: '#1d4ed8', jeju: '#c2410c',
   nk_hwanghae: '#4d7c0f', nk_pyongyang: '#c2410c', nk_pyongbuk: '#0369a1', nk_east: '#7e22ce', nk_north: '#b45309',
   jp_kyushu: '#be123c', jp_chugoku: '#4d7c0f', jp_shikoku: '#0e7490', jp_kansai: '#c2410c', jp_chubu: '#6d28d9', jp_kanto: '#be185d', jp_tohoku: '#0f766e', jp_hokkaido: '#1d4ed8', jp_tunnel: '#0369a1',
   cn_dongbei: '#be123c', cn_huabei: '#a16207', cn_huadong: '#4d7c0f', cn_huazhong: '#c2410c', cn_huanan: '#0e7490', cn_xibei: '#a16207', cn_xinan: '#6d28d9' };
@@ -1690,7 +1690,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.80'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.81'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });

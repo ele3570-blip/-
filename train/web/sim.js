@@ -138,7 +138,7 @@ const CFG = {
              'cn_hs:0': 19, 'cn_hs:1': 20, 'cn_hs:2': 22, 'cn_hs:3': 25,
              'jp_local:0': 23, 'jp_local:1': 24, 'jp_local:2': 26, 'jp_ltd:0': 23, 'jp_ltd:1': 24, 'jp_ltd:2': 25, 'jp_ltd:3': 26,
              'shinkansen:0': 23, 'shinkansen:1': 24, 'shinkansen:2': 26, 'shinkansen:3': 26 },
-    region: { daegu: 1, gyeongbuk_n: 2, gyeongbuk_e: 3, gyeongnam: 4, busan: 5, chungbuk: 7, chungcheong: 8, capital: 11, gangwon: 13, jeonbuk: 15, jeonnam: 17,
+    region: { daegu: 1, gyeongbuk_n: 2, gyeongbuk_e: 3, gyeongnam: 4, busan: 5, chungbuk: 7, chungcheong: 8, capital: 11, gangwon: 13, jeonbuk: 15, jeonnam: 17, jeju: 18,
               nk_hwanghae: 12, nk_pyongyang: 14, nk_pyongbuk: 16, nk_east: 16, nk_north: 18,
               cn_dongbei: 19, cn_huabei: 20, cn_huadong: 21, cn_huazhong: 21, cn_huanan: 22, cn_xibei: 22, cn_xinan: 22, // 중국: 국경(신의주·남양)에서 동북부터
               jp_kyushu: 23, jp_chugoku: 24, jp_shikoku: 24, jp_kansai: 25, jp_chubu: 26, jp_kanto: 26, jp_tohoku: 27, jp_hokkaido: 27 }, // 일본: 해저터널 개통 뒤 규슈부터 이어진 순서로 // 북한: 수도권(경의선 도라산)에서 개성으로
@@ -179,7 +179,7 @@ const CFG = {
   // 한국 지역: 그 지역 레벨에서 다음 레벨까지 버는 돈의 약 10%
   unlockCost: { gyeongbuk_n: 30_000_000, gyeongbuk_e: 50_000_000, gyeongnam: 140_000_000, busan: 360_000_000,
                 chungbuk: 800_000_000, chungcheong: 2_000_000_000, capital: 10_000_000_000, gangwon: 20_000_000_000,
-                jeonbuk: 40_000_000_000, jeonnam: 60_000_000_000,
+                jeonbuk: 40_000_000_000, jeonnam: 60_000_000_000, jeju: 80_000_000_000,
                 nk_hwanghae: 50_000_000_000, nk_pyongyang: 100_000_000_000, nk_pyongbuk: 100_000_000_000, nk_east: 100_000_000_000, nk_north: 150_000_000_000,
                 jp_kyushu: 200_000_000_000, jp_chugoku: 300_000_000_000, jp_shikoku: 100_000_000_000, jp_kansai: 500_000_000_000,
                 jp_chubu: 300_000_000_000, jp_kanto: 500_000_000_000, jp_tohoku: 500_000_000_000, jp_hokkaido: 300_000_000_000,
