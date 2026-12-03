@@ -39,7 +39,7 @@ LINES = [
     ('chungbuk', '충북선', 'conv', True, False, 120,
      '조치원 오송 청주 오근장 청주공항 증평 음성 주덕 충주 삼탄 봉양 제천'),
     ('jungang', '중앙선', 'conv', True, True, 150,
-     '청량리 상봉 덕소 양평 용문 지평 석불 일신 매곡 양동 삼산 서원주 원주 제천 단양 풍기 영주 안동 의성 군위 영천 아화 경주'),
+     '서울 청량리 상봉 덕소 양평 용문 지평 석불 일신 매곡 양동 삼산 서원주 원주 제천 단양 풍기 영주 안동 의성 군위 영천 아화 경주'),
     ('daegu', '대구선', 'conv', True, True, 150, '동대구 하양 영천'),
     ('gangneung', '강릉선', 'hs', True, True, 250, '서원주 만종 횡성 둔내 평창 진부 강릉'),
     ('jungbu', '중부내륙선', 'conv', True, False, 230,
@@ -70,6 +70,8 @@ LINES = [
 # 아직 개통 안 한 역(승하차 자료 없음): 하루 승차·하차 추정(비슷한 규모 강원 동해안 역: 동해 1,160 · 묵호 620 · 정동진 350명)
 PLANNED_ON = {'주문진': 400, '양양': 500, '속초': 1500, '간성': 250, '제진': 100}
 CURVE = {'conv': 1.15, 'hs': 1.05}
+# 실제 선로 모양이 없는 구간의 실제 거리(km): 중앙선 서울–청량리(용산·왕십리 경유, KTX-이음이 다니는 길)
+KM_FIX = {('jungang', '서울', '청량리'): 12.9}
 
 # 위키데이터에 없거나 같은 이름이 여럿인 역(lon, lat)
 COORD_FIX = {
@@ -393,7 +395,7 @@ def main():
         segs, geo = [], []
         for a, b in zip(ss, ss[1:]):
             g = GEOM.get(f'{lid}|{a}|{b}')
-            d = g['km'] if g else km(coord[a], coord[b]) * CURVE[kind]
+            d = g['km'] if g else KM_FIX.get((lid, a, b)) or km(coord[a], coord[b]) * CURVE[kind]
             geo.append(g['pts'] if g else None)
             if not g and d > (90 if kind == 'hs' else 45) and lid not in LINE_COUNTRY: print(f'  ! {name} {a}-{b} {d:.0f}km', file=sys.stderr)
             segs.append(round(d, 1))
