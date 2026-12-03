@@ -691,7 +691,7 @@ function trainHtml(t) {
     <div>승객 <b>${t.pax.length}</b> / ${tier.cap}명</div>
     <div class="btns" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${upBtn(t)}<button data-recall="${t.id}">차량기지로 회수</button><button data-selroute="${r.no}">노선 보기</button></div>`;
 }
-// 선로 구간 카드: 누른 곳이 속한 구간(지역 경계면 두 구간)
+// 선로 카드: 누른 역 사이 선로(양 끝 지역이 모두 열려야 살 수 있음)
 function trackHtml(e) {
   const l = e.line, A = stations[e.a], B = stations[e.b];
   let h = `<div><b style="font-size:15px">${esc(l.name)}</b>
@@ -702,18 +702,17 @@ function trackHtml(e) {
     <div class="muted">누른 곳: ${esc(A.name)}–${esc(B.name)} ${fmt(e.km)}km${l.kind === 'hs' ? ' · KTX만 다님' : S.lineElec(l) ? '' : ' · 광역열차·KTX·ITX-마음은 못 다님'}</div>
     <div style="margin-top:4px">${slotHtml(l)}</div>`;
   for (const sc of e.secs) {
-    const open = G.unlocked.has(sc.region), own = S.secOwned(sc), price = S.sectionPrice(sc);
-    const ends = sc.edges.flatMap(x => [x.a, x.b]);
-    const names = [...new Set(ends)].map(i => stations[i].name);
-    h += `<div class="wbox"><div><b>${esc(S.regionName[sc.region])} 구간</b> · ${fmt(sc.km)}km ${own ? '<span class="tag ok">보유</span>' : ''}</div>
-      <div class="muted">${esc(names[0])} … ${esc(names[names.length - 1])} (역 ${names.length}개)</div>`;
+    const locked = sc.regions.find(r => !G.unlocked.has(r)), own = S.secOwned(sc), price = S.sectionPrice(sc);
+    h += `<div class="wbox"><div><b>${esc(sc.name)}</b> · ${fmt(sc.km)}km ${own ? '<span class="tag ok">보유</span>' : ''}</div>
+      <div class="muted">${sc.regions.map(r => esc(S.regionName[r])).join(' · ')}</div>`;
     if (own) h += '';
-    else if (!open) {
-      const c = CFG.unlockCost[sc.region], reach = S.regionReachable(sc.region);
+    else if (l.country === 'tunnel') h += `<div class="muted" style="margin-top:6px">해저터널 공사로 개통됩니다</div>`;
+    else if (locked) {
+      const rg = locked, c = CFG.unlockCost[rg], reach = S.regionReachable(rg);
       h += `<div style="margin-top:6px">아직 열지 않은 지역입니다.</div>
-        <div class="btns" style="display:flex;gap:4px;margin-top:6px"><button data-unlock="${sc.region}" ${!reach || G.money < c || lvLocked(regionLv(sc.region)) ? 'disabled' : ''}>${lvLocked(regionLv(sc.region)) ? lockTag(regionLv(sc.region)) + ' ' : '🗺️ '}${esc(S.regionName[sc.region])} 열기 ${won(c)}</button></div>`;
+        <div class="btns" style="display:flex;gap:4px;margin-top:6px"><button data-unlock="${rg}" ${!reach || G.money < c || lvLocked(regionLv(rg)) ? 'disabled' : ''}>${lvLocked(regionLv(rg)) ? lockTag(regionLv(rg)) + ' ' : '🗺️ '}${esc(S.regionName[rg])} 열기 ${won(c)}</button></div>`;
     } else if (l.kind === 'hs' && lvLocked(CFG.gate.hs)) h += `<div class="btns" style="display:flex;gap:4px;margin-top:6px"><button disabled>${lockTag(CFG.gate.hs)} 고속선 구간 ${won(price)}</button></div><div class="muted" style="font-size:12px">고속선은 회사 레벨 ${CFG.gate.hs}부터 살 수 있습니다</div>`;
-    else h += `<div class="btns" style="display:flex;gap:4px;margin-top:6px"><button class="primary" data-buysec="${sc.id}" ${G.money < price ? 'disabled' : ''}>🏷 이 구간 사기 ${won(price)}</button></div>`;
+    else h += `<div class="btns" style="display:flex;gap:4px;margin-top:6px"><button class="primary" data-buysec="${sc.id}" ${G.money < price ? 'disabled' : ''}>🏷 이 선로 사기 ${won(price)}</button></div>`;
     h += '</div>';
   }
   const btn = (what, label) => { const c = S.upgradeCost(l, what), need = CFG.gate.work[what]; return c == null ? '' : lvLocked(need) ? `<button disabled>${lockTag(need)} ${label}</button>` : `<button data-lup="${l.id}:${what}" ${G.money < c ? 'disabled' : ''}>${label} ${won(c)}</button>`; };
@@ -729,7 +728,7 @@ function regionHtml(id) {
   const name = S.regionName[id], open = G.unlocked.has(id), c = CFG.unlockCost[id], reach = S.regionReachable(id);
   const ss = stations.filter(s => s.region === id).sort((a, b) => b.on - a.on);
   const on = ss.reduce((a, s) => a + s.on, 0);
-  const ls = [...new Set(S.sections.filter(sc => sc.region === id).map(sc => sc.line.name))];
+  const ls = [...new Set(S.sections.filter(sc => sc.regions.includes(id)).map(sc => sc.line.name))];
   const owned = ss.filter(s => S.stOwned(s)).length;
   let h = `<div><span class="sw" style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${REGION_COLOR[id] || '#eee'};border:1px solid ${REGION_INK[id] || '#999'};vertical-align:-1px"></span>
     <b style="font-size:15px">${esc(name)}</b> ${open ? '<span class="tag ok">개방</span>' : '<span class="tag gray">🔒 미개방</span>'}</div>
@@ -982,12 +981,12 @@ function slotHtml(l) {
   return `<span class="tag ${n >= m ? 'warn' : 'gray'}" title="이 선로를 지나는 노선 수 / 최대">노선 ${n}/${m}</span>` +
     (own ? ` <button data-slot="${l.id}" ${G.money < c ? 'disabled' : ''} style="padding:2px 8px;font-size:12px">➕ 노선 자리 ${won(c)}</button>` : '');
 }
-// 선로 탭: 모든 선로를 나라별로. 구간(노선×지역)은 열린 지역이면 사기 버튼, 아직 안 열린 지역은 잠금 표시
+// 선로 탭: 모든 선로를 나라별로. 역 사이 선로 보유 수, 열린 곳 한 번에 사기
 const TRACK_GROUPS = [['kr', '🇰🇷 한국'], ['nk', '🇰🇵 북한'], ['link', '🌊 해저터널·국경'], ['jp', '🇯🇵 일본'], ['cn', '🇨🇳 중국']];
 function trackGroup(l) {
   const c = l.country || 'kr';
   if (c === 'tunnel' || c === 'border') return 'link';
-  if (c === 'kr' && l.sections.some(sc => sc.region.startsWith('nk_'))) return 'nk';
+  if (c === 'kr' && l.sections.some(sc => sc.regions.some(r => r.startsWith('nk_')))) return 'nk';
   return c;
 }
 function renderTracks() {
@@ -1008,12 +1007,14 @@ function lineHtml(l, inPanel) {
     let maxLoad = 0; for (const e of l.edges) maxLoad = Math.max(maxLoad, (S.edgeLoad.get(e.id) || 0) / S.edgeCap(e));
     const own = S.ownedKm(l) > 0;
     const btn = (what, label) => { const c = S.upgradeCost(l, what), need = CFG.gate.work[what]; return !own || c == null ? '' : lvLocked(need) ? `<button disabled>${lockTag(need)} ${label}</button>` : `<button data-lup="${l.id}:${what}" ${G.money < c ? 'disabled' : ''}>${label} ${won(c)}</button>`; };
-    const secs = l.sections.map(sc => S.secOwned(sc)
-      ? `<span class="tag ok">${esc(S.regionName[sc.region])} ${fmt(sc.km)}km</span>`
-      : l.country === 'tunnel' ? `<span class="tag gray">${esc(S.regionName[sc.region])} ${fmt(sc.km)}km · 해저터널 공사로 개통</span>`
-      : !G.unlocked.has(sc.region) ? `<button disabled title="지역을 먼저 열어야 합니다">🔒 ${esc(S.regionName[sc.region])} ${fmt(sc.km)}km ${won(S.sectionPrice(sc))}</button>`
-      : l.kind === 'hs' && lvLocked(CFG.gate.hs) ? `<button disabled>${lockTag(CFG.gate.hs)} ${esc(S.regionName[sc.region])} ${fmt(sc.km)}km</button>`
-      : `<button data-buysec="${sc.id}" ${G.money < S.sectionPrice(sc) ? 'disabled' : ''}>🏷 ${esc(S.regionName[sc.region])} ${fmt(sc.km)}km ${won(S.sectionPrice(sc))}</button>`).join(' ');
+    // 역 사이 선로: 가진 것 / 전체, 지금 살 수 있는 것은 한 번에 사기(하나씩은 지도에서 선로를 눌러 삼)
+    const all = l.sections.length, ownN = l.sections.filter(S.secOwned).length, buy = S.buyableSecs(l);
+    const lockN = l.sections.filter(sc => !S.secOwned(sc) && !sc.regions.every(r => G.unlocked.has(r))).length;
+    const buyCost = buy.reduce((a, sc) => a + S.sectionPrice(sc), 0), hsLock = l.kind === 'hs' && lvLocked(CFG.gate.hs);
+    const secs = `<span class="tag ${ownN ? 'ok' : 'gray'}">역 사이 선로 ${ownN}/${all}개 · ${fmt(Math.round(S.ownedKm(l)))}km 보유</span>`
+      + (l.country === 'tunnel' ? (ownN < all ? ' <span class="tag gray">해저터널 공사로 개통</span>' : '')
+      : buy.length ? (hsLock ? ` <button disabled>${lockTag(CFG.gate.hs)} 열린 곳 ${buy.length}개</button>` : ` <button data-buyline="${l.id}" ${G.money < buyCost ? 'disabled' : ''}>🏷 열린 곳 ${buy.length}개 모두 ${won(buyCost)}</button>`) : '')
+      + (lockN ? ` <span class="tag gray">🔒 미개방 지역 ${lockN}개</span>` : '');
     const open = S.openKm(l) > 0, sel = selected?.type === 'line' && selected.l === l;
     return `<div class="line" ${inPanel ? `data-line="${l.id}" style="cursor:pointer;${open ? '' : 'opacity:.6;'}${sel ? 'outline:2px solid #f59e0b;' : ''}"` : ''}><b>${esc(l.name)}</b>${inPanel ? ' <span class="muted" style="font-size:12px">🗺 지도에서 보기</span>' : ''}
       <span class="tag ${l.kind === 'hs' ? '' : 'gray'}">${l.kind === 'hs' ? '고속선' : '일반선'}</span>
@@ -1063,7 +1064,7 @@ function renderHelp() {
   $('helpText').innerHTML = `
     · 드래그: 지도 이동 / 휠: 확대·축소 / Space: 일시정지<br>
     · 🏢 회사 레벨: 누적 운임 수입으로 오릅니다. 레벨마다 열차 등급·지역·공사·고속선이 풀립니다(위쪽 Lv 배지를 누르면 표). KTX는 Lv${S.needTrain('ktx', 0)}, 고속선은 Lv${CFG.gate.hs}부터<br>
-    · 확장 순서: 🗺️ 지역 열기 → 🔧 선로 구간 사기 → 역 사기 → 노선 만들기<br>
+    · 확장 순서: 🗺️ 지역 열기 → 🔧 역 사이 선로 사기(지도에서 선로를 눌러 하나씩) → 역 사기 → 노선 만들기<br>
     &nbsp;&nbsp;노선을 그리다 안 산 역·구간을 누르면 바로 살 수 있습니다<br>
     · 점선 테두리 역 = 아직 안 산 역 / 흐린 선로 = 아직 안 산 구간. 선로를 누르면 그 구간을 사거나 개량할 수 있습니다<br>
     · 새 노선: 종류 선택 → 정차할 역 클릭 → Enter(완료). 기본은 완료할 때 선로를 따라 가장 짧은 순서로 정리하고, 그리는 중 '🔀 짧은 순서' 버튼을 누르면 '👆 누른 순서' 그대로 씁니다<br>
@@ -1288,7 +1289,7 @@ async function buyLink(plan, b) {
   if (!plan.cost) return true;
   const lines = [
     ...plan.regions.map(rg => `· 🗺️ ${S.regionName[rg]} 지역 열기  ${won(CFG.unlockCost[rg])}`),
-    ...plan.secs.map(sc => `· 🛤 ${sc.line.name} ${S.regionName[sc.region]} 구간 ${fmt(sc.km)}km  ${won(S.sectionPrice(sc))}`),
+    ...plan.secs.map(sc => `· 🛤 ${sc.line.name} ${sc.name} ${fmt(sc.km)}km  ${won(S.sectionPrice(sc))}`),
     ...(plan.buySt ? [`· 🏷 ${B.name}역  ${won(S.stationPrice(B))}`] : []),
     ...(plan.elec || []).map(x => `· ⚡ ${x.line.name} 전철화 (산 구간 ${fmt(x.km)}km)  ${won(x.cost)}`),
   ];
@@ -1556,7 +1557,7 @@ cv.addEventListener('pointermove', e => {
     const ed = edgeAt(e.offsetX, e.offsetY);
     if (ed) {
       const sc = ed.secs.find(x => !S.secOwned(x)) || ed.secs[0];
-      tip.innerHTML = `<b>${esc(ed.line.name)}</b> · ${esc(S.regionName[sc.region])} 구간 ${fmt(sc.km)}km · ${S.secOwned(sc) ? '보유' : G.unlocked.has(sc.region) ? `${won(S.sectionPrice(sc))} (눌러서 사기)` : '미개방 지역'}`;
+      tip.innerHTML = `<b>${esc(ed.line.name)}</b> · ${esc(sc.name)} ${fmt(sc.km)}km · ${S.secOwned(sc) ? '보유' : sc.regions.every(r => G.unlocked.has(r)) ? `${won(S.sectionPrice(sc))} (눌러서 사기)` : '미개방 지역'}`;
       tip.style.display = 'block'; tip.style.left = (e.offsetX + 14) + 'px'; tip.style.top = (e.offsetY + 12) + 'px';
       cv.style.cursor = 'pointer';
     } else { tip.style.display = 'none'; cv.style.cursor = ''; }
@@ -1666,7 +1667,8 @@ document.addEventListener('click', e => {
     toast(`${S.routeTitle(r)}: 열차 ${ts.length}대${bought ? ` (${bought}대 새로 삼)` : ''}`, '#15803d'); refreshAll();
   }
   else if (d.buyst) { const st = stations[+d.buyst]; check(S.buyStation(st), `${st.name}역을 샀습니다`); }
-  else if (d.buysec) { const sc = S.secById.get(d.buysec); check(S.buySection(sc), `${sc.line.name} ${S.regionName[sc.region]} 구간을 샀습니다`); }
+  else if (d.buysec) { const sc = S.secById.get(d.buysec); check(S.buySection(sc), `${sc.line.name} ${sc.name} 선로를 샀습니다`); }
+  else if (d.buyline) { const l = lines.find(x => x.id === d.buyline), list = S.buyableSecs(l); check(S.buySections(list), `${l.name} 열린 곳 선로 ${list.length}개를 샀습니다`); }
   else if (d.borrow) { const r = S.borrow(d.borrow === 'max' ? Infinity : +d.borrow); check(r, r.amount ? `${won(r.amount)}을 빌렸습니다` : ''); }
   else if (d.repay) { const r = S.repay(d.repay === 'max' ? Infinity : +d.repay); check(r, r.amount ? `${won(r.amount)}을 갚았습니다` : ''); }
   else if (d.newgame) { showHome(); renderSlots('new'); }
@@ -1688,7 +1690,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.69'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.70'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
@@ -1853,7 +1855,7 @@ function showIntro() {
     <p style="line-height:1.7"><b>동대구역</b> 하나와 차량기지의 <b>비둘기호 1대</b>로 시작합니다. 경부선 대구권 구간도 가지고 있습니다.</p>
     <p style="line-height:1.7">첫 노선을 만들어 보세요. 🛤️ 노선 → 🚂 새 완행열차 → 동대구와 다른 역을 차례로 누르면, 아직 안 산 역은 그 자리에서 살 수 있습니다. 그다음 노선 카드에서 비둘기호를 배차합니다.</p>
     <p style="line-height:1.7">역을 눌러 사람들이 어디로 가고 싶은지 보세요. 대구 사람들은 대부분 서울·부산으로 갑니다.</p>
-    <p style="line-height:1.7">넓히는 순서: 🗺️ <b>지역 열기</b> → 🔧 <b>선로 구간 사기</b> → <b>역 사기</b> → 노선 만들기. 승객은 한 번까지 갈아탑니다.</p>
+    <p style="line-height:1.7">넓히는 순서: 🗺️ <b>지역 열기</b> → 🔧 <b>역 사이 선로 사기</b>(지도에서 선로를 눌러 하나씩) → <b>역 사기</b> → 노선 만들기. 승객은 한 번까지 갈아탑니다.</p>
     <p class="muted">수요: 한국철도공사 역별 승하차(2025)를 하루 평균으로 나눈 값. 2026년 1월 1일부터 시작해 달이 끝날 때마다 결산하고, 진행은 하루 단위로 ${curSlot}번 칸에 저장됩니다.</p>
     <button class="primary" id="startBtn" style="width:100%">시작</button>`);
   $('startBtn').onclick = () => { hideModal(); G.paused = false; setSpeedUI(); save(); };

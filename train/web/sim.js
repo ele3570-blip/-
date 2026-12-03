@@ -191,7 +191,7 @@ const CFG = {
                 cn_dongbei: 100_000_000_000, cn_huabei: 200_000_000_000, cn_huadong: 200_000_000_000, cn_huazhong: 200_000_000_000,
                 cn_huanan: 200_000_000_000, cn_xibei: 150_000_000_000, cn_xinan: 150_000_000_000 },
   // 선로 구간(노선 × 지역) 가격 = km × 단가. 개량을 마친 노선이면 개량비도 함께
-  secPerKm: { conv: 60_000, hs: 150_000 }, secMin: 500_000,
+  secPerKm: { conv: 60_000, hs: 150_000 }, secMin: 100_000,
   // 역 가격 = 기본 + 실제 하루 승차 × 단가 (10만원 단위)
   stationBase: 300_000, stationPerRider: 500,
   // 환승: 갈아타는 데 걸리는 시간(분)과 수요 배율
@@ -255,20 +255,24 @@ for (const l of lines) {
   }
   l.totalKm = l.km.reduce((a, b) => a + b, 0);
 }
-// 선로 구간 = 노선 × 지역. 지역 경계를 넘는 엣지는 양쪽 구간에 함께 속하고, 둘 다 사야 쓸 수 있음
+// 선로 구간 = 역과 역 사이 선로 하나(역을 사듯이 하나씩 삼). id = 노선|역번호|역번호
+//  regions: 양 끝 역의 지역(둘 다 열려야 살 수 있음). region: 그중 늦게 열리는 지역(가격·표시용)
 const sections = [], secById = new Map();
 for (const l of lines) {
   l.sections = [];
   for (const e of l.edges) {
-    const regs = [...new Set([stations[e.a].region, stations[e.b].region])];
-    e.secs = regs.map(rg => {
-      const id = `${l.id}@${rg}`;
-      let sec = secById.get(id);
-      if (!sec) { sec = { id, line: l, region: rg, edges: [], km: 0 }; secById.set(id, sec); sections.push(sec); l.sections.push(sec); }
-      sec.edges.push(e); sec.km += e.km / regs.length;
-      return sec;
-    });
+    const A = stations[e.a], B = stations[e.b];
+    const regions = [...new Set([A.region, B.region])];
+    const region = regions.reduce((x, y) => ((CFG.gate.region[y] || 1) > (CFG.gate.region[x] || 1) ? y : x));
+    const sec = { id: `${l.id}|${e.a}|${e.b}`, line: l, region, regions, edges: [e], km: e.km, name: `${A.name}–${B.name}` };
+    e.secs = [sec]; secById.set(sec.id, sec); sections.push(sec); l.sections.push(sec);
   }
+}
+// 예전 구간 id(노선@지역) 목록 → 지금 구간들: 예전에 쓸 수 있던 선로(양 끝 지역의 예전 구간을 모두 가졌던 것)만
+function legacySecs(ids) {
+  const old = new Set(ids), out = [];
+  for (const l of lines) for (const sc of l.sections) if (sc.regions.every(r => old.has(`${l.id}@${r}`))) out.push(sc);
+  return out;
 }
 
 // ───────────────────────── 상태 ─────────────────────────
@@ -1322,7 +1326,7 @@ function sectionPrice(sec) {
 const secOwned = sec => G.ownedSecs.has(sec.id);
 function buySection(sec, free = false) {
   if (secOwned(sec)) return { err: '이미 산 구간입니다' };
-  if (!G.unlocked.has(sec.region)) return { err: '아직 열지 않은 지역입니다' };
+  if (!sec.regions.every(r => G.unlocked.has(r))) return { err: '아직 열지 않은 지역입니다' };
   if (!free && sec.line.kind === 'hs') { const e = lvErr(CFG.gate.hs); if (e) return { err: `고속선: ${e}` }; }
   const c = free ? 0 : sectionPrice(sec);
   if (G.money < c) return { err: '돈이 부족합니다' };
@@ -1331,6 +1335,8 @@ function buySection(sec, free = false) {
   rebuildNetwork();
   return {};
 }
+// 한 선로에서 지금 살 수 있는(지역이 열린) 안 산 구간 전부
+const buyableSecs = l => l.sections.filter(sc => !secOwned(sc) && sc.regions.every(r => G.unlocked.has(r)) && (l.country || 'kr') !== 'tunnel');
 // 경로에서 아직 안 산 구간
 function missingSections(path) {
   const need = new Map();
@@ -1339,7 +1345,7 @@ function missingSections(path) {
 }
 function buySections(list) {
   const total = list.reduce((a, sc) => a + sectionPrice(sc), 0);
-  if (list.some(sc => !G.unlocked.has(sc.region))) return { err: '아직 열지 않은 지역을 지나야 합니다' };
+  if (list.some(sc => !sc.regions.every(r => G.unlocked.has(r)))) return { err: '아직 열지 않은 지역을 지나야 합니다' };
   if (list.some(sc => sc.line.kind === 'hs')) { const e = lvErr(CFG.gate.hs); if (e) return { err: `고속선: ${e}` }; }
   if (G.money < total) return { err: '돈이 부족합니다' };
   for (const sc of list) { G.money -= sectionPrice(sc); G.today.bought += sectionPrice(sc); G.ownedSecs.add(sc.id); }
@@ -1553,7 +1559,10 @@ function deserialize(s) {
     if (!(G.day > last)) G.day = last + 1;
     G.unlocked.add(CFG.startRegion);
     for (const id of G.ownedSt) if (stations[id]) G.unlocked.add(stations[id].region);
-    for (const id of G.ownedSecs) { const sc = secById.get(id); if (sc) G.unlocked.add(sc.region); }
+    // 예전 저장(노선×지역 구간): 그 구간에 들던 역 사이 선로를 모두 가진 것으로
+    { const old = [...G.ownedSecs].filter(id => id.includes('@'));
+      if (old.length) { for (const id of old) G.ownedSecs.delete(id); for (const sc of legacySecs(old)) G.ownedSecs.add(sc.id); } }
+    for (const id of G.ownedSecs) { const sc = secById.get(id); if (sc) for (const r of sc.regions) G.unlocked.add(r); }
     if (G.rep == null) G.rep = CFG.repStart;
     // 구형 선로 이전 저장: 산 구간이 있는 노선은 실제 사양(전철·복선·속도)을 개량한 것으로 넣어 줌(노선이 갑자기 느려지거나 막히지 않게)
     if (!(o.trackVer >= 2)) for (const l of lines) {
@@ -1592,12 +1601,12 @@ function resetGame() {
 function setupNewGame() {
   const st = CFG.starter;
   for (const n of st.stations) buyStation(byName.get(n), true);
-  for (const id of st.sections) G.ownedSecs.add(id);
+  for (const sc of legacySecs(st.sections)) G.ownedSecs.add(sc.id);
   for (const k of st.depot) buyTrain(k, true);
   rebuildNetwork();
 }
 
-root.SIM = { lineRoutes, slotBase, slotMax, slotCost, buySlot, slotErr, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
+root.SIM = { buyableSecs, legacySecs, lineRoutes, slotBase, slotMax, slotCost, buySlot, slotErr, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
   sectionPrice, buySection, missingSections, buySections, ownedKm, regionName, toKm, distKm, isOpen, lineElec, lineDbl, lineVmax, edgeOpen, edgeCap,
   kindOf, tierOf, needsElec, edgeAllowed, findPath, buildLegs, addRoute, routeTitle, routeKm, routeHasNonElec, routeOpen, routeTrains,
   legMinutes, edgeSpeed, cycleMinutes, headway, rideMinutes, rideKm, rebuildNetwork, planFrom, hourShare, peakAt, tick, satPct, closeDay, startNextDay,
