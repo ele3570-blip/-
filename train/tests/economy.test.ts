@@ -3,7 +3,7 @@ import { newGame } from '../src/core/state'
 import { currentFuel } from '../src/core/trains'
 import {
   buyStation, buyRegion, upgradeStation, buildFacility, upgradeTrack, upgradeLocomotive, buyCar,
-  stationPrice, stationUpgradePrice, trackUpgradePrice, locoUpgradePrice,
+  devTopUp, stationPrice, stationUpgradePrice, trackUpgradePrice, locoUpgradePrice,
 } from '../src/core/economy'
 import { storageCapacity } from '../src/core/jobs'
 
@@ -104,4 +104,11 @@ test('차고를 지어도 그 전에 흐른 시간은 원래 속도로 충전된
   expect(currentFuel(s, t, 5 * 60_000)).toBeCloseTo(300, 5)
   // 그 뒤 차고 속도(5분에 가득)로 남은 절반은 2.5분
   expect(currentFuel(s, t, 7.5 * 60_000)).toBeCloseTo(600, 5)
+})
+
+test('개발 충전: 코인·티켓을 10만까지 채운다', () => {
+  const s = newGame(0, 1)
+  expect(devTopUp(s)).toEqual({ ok: true })
+  expect(s.coins).toBe(100_000)
+  expect(s.tickets).toBe(100_000)
 })

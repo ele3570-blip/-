@@ -44,6 +44,8 @@ export const CFG = {
     rare: { steam: 20, diesel: 35, electric: 30, highspeed: 12, maglev: 3 },
     special: { steam: 0, diesel: 15, electric: 35, highspeed: 35, maglev: 15 },
   } as Record<CrateTier, Record<TrainType, number>>,
+  /** 개발용: 켜 두면 코인·티켓을 10만까지 채워 준다. 정식 출시 전에 꼭 false로 바꾼다. */
+  dev: { enabled: true, coins: 100_000, tickets: 100_000 },
   start: { coins: 1000, tickets: 5, stations: ['seoul', 'daegu', 'busan'], trainAt: 'seoul',
     /** 처음부터 선로가 깔린 구간. 나머지는 선로를 사야 달릴 수 있다 */
     tracks: ['seoul-daejeon', 'daejeon-daegu', 'daegu-busan'] },

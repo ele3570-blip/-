@@ -94,3 +94,11 @@ export function buyCar(s: GameState, kind: 'passenger' | 'cargo'): Result {
   else s.inventory.cargoCars++
   return OK
 }
+
+/** 개발용 충전: 코인과 티켓을 정해 둔 양까지 채운다(이미 더 많으면 그대로). */
+export function devTopUp(s: GameState): Result {
+  if (!CFG.dev.enabled) return fail('devOff')
+  s.coins = Math.max(s.coins, CFG.dev.coins)
+  s.tickets = Math.max(s.tickets, CFG.dev.tickets)
+  return OK
+}

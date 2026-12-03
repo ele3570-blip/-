@@ -2,7 +2,7 @@ import type { CarKind, CrateTier, FacilityType, JobKind, LocoStat, TrainType } f
 
 /** 화면에 나오는 모든 한국어 문구. */
 export const T = {
-  delivered: '배달 완료', coins: '코인', tickets: '티켓', trainList: '기차', garage: '차고', shop: '상점', missions: '미션', licenses: '사업권', close: '닫기',
+  delivered: '배달 완료', devTopUp: '개발 충전', coins: '코인', tickets: '티켓', trainList: '기차', garage: '차고', shop: '상점', missions: '미션', licenses: '사업권', close: '닫기',
   trainType: { steam: '증기 기관차', diesel: '디젤 기관차', electric: '전기 기관차', highspeed: '고속열차', maglev: '자기부상열차' } as Record<TrainType, string>,
   car: { passenger: '객차', cargo: '화물차', fuel: '연료차' } as Record<CarKind, string>,
   job: { passenger: '승객', cargo: '화물', crate: '상자' } as Record<JobKind, string>,

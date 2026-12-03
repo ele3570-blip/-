@@ -2,6 +2,8 @@ import { Application, Container } from 'pixi.js'
 import { deserialize, newGame, serialize } from './core/state'
 import { advance } from './core/advance'
 import { sendTrain } from './core/trains'
+import { devTopUp } from './core/economy'
+import { CFG } from './core/config'
 import { createMap } from './render/map'
 import { createTrainLayer } from './render/trains'
 import { attachCamera } from './render/camera'
@@ -21,6 +23,7 @@ try {
   state = newGame(Date.now())
   advance(state, Date.now())
 }
+if (CFG.dev.enabled) devTopUp(state)
 const save = () => localStorage.setItem(SAVE_KEY, serialize(state))
 
 const app = new Application()

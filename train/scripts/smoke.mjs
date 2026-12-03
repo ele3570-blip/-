@@ -22,7 +22,8 @@ await page.reload()
 await page.waitForFunction(() => window.__train !== undefined, null, { timeout: 10000 })
 
 const hud = await page.textContent('#hud')
-if (!hud?.includes('1,000') || !hud.includes('5')) fail(`HUD: ${hud}`)
+// 개발 모드면 10만으로 채워져 있다
+if (!/(^|[^0-9])(1,000|100,000)([^0-9]|$)/.test(hud ?? '')) fail(`HUD: ${hud}`)
 
 const at = async (fn, arg) => page.evaluate(([f, a]) => window.__train[f](a), [fn, arg])
 const click = async p => { await page.mouse.click(p.x, p.y); await page.waitForTimeout(150) }
