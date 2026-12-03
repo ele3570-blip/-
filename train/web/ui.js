@@ -333,6 +333,16 @@ function draw() {
     else strokePts(edgeScreen(selected.e, 0));
     ctx.lineCap = 'butt';
   }
+  // 선로 탭에서 고른 선로 전체 강조: 넓은 노랑 띠 + 선로 종류 색 + 양 끝 역 이름
+  if (selected?.type === 'line') {
+    const l = selected.l, hs = l.kind === 'hs';
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(250,204,21,.8)'; ctx.lineWidth = 16;
+    for (const e of l.edges) if (edgeVisible(e)) strokePts(edgeScreen(e, 0));
+    ctx.strokeStyle = hs ? '#1d4ed8' : 'rgba(234,88,12,.95)'; ctx.lineWidth = 6;
+    for (const e of l.edges) if (edgeVisible(e)) strokePts(edgeScreen(e, 0));
+    ctx.lineCap = 'butt';
+  }
   // 노선
   const selRoute = selected?.type === 'route' ? selected.r : null;
   if (selRoute) { // 선택한 노선 밑에 선로 종류 색을 넓게 깔아 어디가 고속선·전철·비전철인지 보이게
@@ -744,6 +754,7 @@ function renderInfo() {
   } else if (selected.type === 'train') {
     if (!G.trains.includes(selected.t)) { selected = null; card.hidden = true; return; }
     $('infoTitle').textContent = '🚆 열차'; $('info').innerHTML = trainHtml(selected.t);
+  } else if (selected.type === 'line') { $('infoTitle').textContent = '🛤 선로'; $('info').innerHTML = lineHtml(selected.l, false);
   } else if (selected.type === 'track') { $('infoTitle').textContent = '🛤 선로'; $('info').innerHTML = trackHtml(selected.e); }
   else if (selected.type === 'region') { $('infoTitle').textContent = '🗺️ 지역'; $('info').innerHTML = regionHtml(selected.id); }
 }
@@ -982,8 +993,18 @@ function trackGroup(l) {
 function renderTracks() {
   const order = new Map(lines.map((l, i) => [l, i]));
   const ls = [...lines].sort((a, b) => (S.ownedKm(b) > 0) - (S.ownedKm(a) > 0) || (S.openKm(b) > 0) - (S.openKm(a) > 0) || order.get(a) - order.get(b));
-  const ends = l => `${esc(stations[l.stations[0]].name)}–${esc(stations[l.stations[l.stations.length - 1]].name)} · ${fmt(Math.round(l.totalKm))}km · 역 ${l.stations.length}개`;
-  const lineHtml = l => {
+  $('tracks').innerHTML = TRACK_GROUPS.map(([g, title]) => {
+    const gl = ls.filter(l => trackGroup(l) === g);
+    if (!gl.length) return '';
+    const own = gl.filter(l => S.ownedKm(l) > 0).length;
+    return `<h3>${title} <span class="muted" style="font-weight:normal">선로 ${gl.length}개${own ? ` · 보유 ${own}개` : ''}</span></h3>` + gl.map(l => lineHtml(l, true)).join('');
+  }).join('') + `<h3>🚧 건설 중·계획 노선 (추후 업데이트 예정)</h3>` + CFG.future.map(f =>
+    `<div class="line" style="opacity:.75"><b>${esc(f.name)}</b> <span class="tag gray">${esc(f.state)}</span><br><span class="muted">${esc(f.where)}</span></div>`).join('');
+}
+// 선로 한 줄(선로 탭 카드, 지도 선택 카드). inPanel이면 눌러서 지도에서 보기
+function lineHtml(l, inPanel) {
+  const ends = `${esc(stations[l.stations[0]].name)}–${esc(stations[l.stations[l.stations.length - 1]].name)} · ${fmt(Math.round(l.totalKm))}km · 역 ${l.stations.length}개`;
+  {
     let maxLoad = 0; for (const e of l.edges) maxLoad = Math.max(maxLoad, (S.edgeLoad.get(e.id) || 0) / S.edgeCap(e));
     const own = S.ownedKm(l) > 0;
     const btn = (what, label) => { const c = S.upgradeCost(l, what), need = CFG.gate.work[what]; return !own || c == null ? '' : lvLocked(need) ? `<button disabled>${lockTag(need)} ${label}</button>` : `<button data-lup="${l.id}:${what}" ${G.money < c ? 'disabled' : ''}>${label} ${won(c)}</button>`; };
@@ -993,25 +1014,18 @@ function renderTracks() {
       : !G.unlocked.has(sc.region) ? `<button disabled title="지역을 먼저 열어야 합니다">🔒 ${esc(S.regionName[sc.region])} ${fmt(sc.km)}km ${won(S.sectionPrice(sc))}</button>`
       : l.kind === 'hs' && lvLocked(CFG.gate.hs) ? `<button disabled>${lockTag(CFG.gate.hs)} ${esc(S.regionName[sc.region])} ${fmt(sc.km)}km</button>`
       : `<button data-buysec="${sc.id}" ${G.money < S.sectionPrice(sc) ? 'disabled' : ''}>🏷 ${esc(S.regionName[sc.region])} ${fmt(sc.km)}km ${won(S.sectionPrice(sc))}</button>`).join(' ');
-    const open = S.openKm(l) > 0;
-    return `<div class="line" ${open ? '' : 'style="opacity:.6"'}><b>${esc(l.name)}</b>
+    const open = S.openKm(l) > 0, sel = selected?.type === 'line' && selected.l === l;
+    return `<div class="line" ${inPanel ? `data-line="${l.id}" style="cursor:pointer;${open ? '' : 'opacity:.6;'}${sel ? 'outline:2px solid #f59e0b;' : ''}"` : ''}><b>${esc(l.name)}</b>${inPanel ? ' <span class="muted" style="font-size:12px">🗺 지도에서 보기</span>' : ''}
       <span class="tag ${l.kind === 'hs' ? '' : 'gray'}">${l.kind === 'hs' ? '고속선' : '일반선'}</span>
       <span class="tag ${S.lineElec(l) ? 'ok' : 'warn'}">${S.lineElec(l) ? '전철화' : '비전철'}</span>
       <span class="tag gray">${l.kind === 'hs' ? '고속 복선' : S.lineDbl(l) ? '복선' : '단선'}</span>
       <span class="tag gray">${S.lineVmax(l)}km/h</span>
-      <div class="muted">${ends(l)}</div>
+      <div class="muted">${ends}</div>
       <div style="margin:3px 0">${slotHtml(l)}</div>${realSpec(l)}
       <div class="btns">${secs}</div>
       ${own ? `<div class="muted">가장 붐비는 구간 ${Math.round(maxLoad * 100)}% ${maxLoad > 1 ? '<span class="tag warn">용량 초과 → 감속</span>' : ''}</div>
       <div class="btns">${btn('elec', '⚡ 전철화')}${btn('dbl', '🛤 복선화')}${btn('speed', '🚀 고속화')}</div>` : ''}</div>`;
-  };
-  $('tracks').innerHTML = TRACK_GROUPS.map(([g, title]) => {
-    const gl = ls.filter(l => trackGroup(l) === g);
-    if (!gl.length) return '';
-    const own = gl.filter(l => S.ownedKm(l) > 0).length;
-    return `<h3>${title} <span class="muted" style="font-weight:normal">선로 ${gl.length}개${own ? ` · 보유 ${own}개` : ''}</span></h3>` + gl.map(lineHtml).join('');
-  }).join('') + `<h3>🚧 건설 중·계획 노선 (추후 업데이트 예정)</h3>` + CFG.future.map(f =>
-    `<div class="line" style="opacity:.75"><b>${esc(f.name)}</b> <span class="tag gray">${esc(f.state)}</span><br><span class="muted">${esc(f.where)}</span></div>`).join('');
+  }
 }
 function renderBank() {
   const L = CFG.loan, g = S.creditGrade(), G0 = L.grades[g], lim = S.loanLimit(), can = S.canBorrow();
@@ -1577,7 +1591,7 @@ window.addEventListener('keydown', e => {
 
 // 버튼(위임)
 document.addEventListener('click', e => {
-  const b = e.target.closest('button, .route, .gu'); if (!b) return;
+  const b = e.target.closest('button, .route, .gu, [data-line]'); if (!b) return;
   const d = b.dataset;
   const findT = id => G.trains.find(t => t.id === +id) || G.depot.find(t => t.id === +id);
   const findR = no => G.routes.find(r => r.no === +no);
@@ -1590,6 +1604,7 @@ document.addEventListener('click', e => {
   }
   else if (d.panel) openPanel(openPanelName === d.panel ? null : d.panel);
   else if (d.newroute) startDrawing(d.newroute);
+  else if (d.line && !e.target.closest('button')) { const l = lines.find(x => x.id === d.line); selected = { type: 'line', l }; if (narrow.matches) openPanel(null); fitStations(l.stations.map(id => stations[id])); if (narrow.matches) { cam.z *= 0.7; cam.y += 140 / cam.z; } /* 폰: 아래 선로 카드에 가리지 않게 위로 */ renderInfo(); if (openPanelName === 'tracks') renderTracks(); }
   else if (d.route && !e.target.closest('button')) { const r = findR(d.route); selected = { type: 'route', r }; depotRouteNo = r.no; if (narrow.matches) openPanel(null); focusRoute(r); renderInfo(); }
   else if (d.buy) { const res = S.buyTrain(d.buy); if (check(res, `${CFG.kinds[d.buy].levels[0].name}을(를) 샀습니다`)) refreshAll(); }
   else if (d.up) { const t = findT(d.up); check(S.upgradeTrain(t), `${S.tierOf(t).name}(으)로 올렸습니다`); }
@@ -1673,7 +1688,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.67'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.68'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
