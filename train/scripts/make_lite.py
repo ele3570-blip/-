@@ -1,6 +1,7 @@
 """시험판 만들기: 간이역(하루 승차 200명 미만 한국 역)과 광역열차를 뺀 판
 - train/web/data_lite.js: 한국 간이역을 선로에서 빼고(앞뒤 거리는 더함) 빈 자리(gone)로 남김. 갈림역·선로 끝 역은 남김
   그다음 가까운 역(MERGE_KM 안, 같은 나라)은 승차가 많은 역 하나로 합침(승하차는 더함, 합쳐진 역은 빈 자리)
+  같은 도시 이름 역(김천구미·김천·구미 등)은 NAME_KM 안이면 하나로
 - train/web/lite.html: dev.html(개발자용 속도) + window.RAIL_LITE(광역열차 없음, 저장 칸 따로) + data_lite.js
 사용법: python3 train/scripts/make_lite.py (make_dev.py 다음에)
 """
@@ -41,6 +42,30 @@ for i in used:
         if j == i or j in into or j in into.values(): continue  # 이미 합쳐졌거나 다른 역을 합친 역은 그대로
         if ctry(st[i]) == ctry(st[j]) and dist(st[i], st[j]) < MERGE_KM:
             into[j] = i
+# 이름이 같은 도시를 가리키는 역(김천구미·김천·구미, 서대구·동대구, 서원주·원주)은 NAME_KM 안이면 하나로
+#  남는 역: 다른 역 이름을 모두 품은 역(김천구미), 없으면 승차가 많은 역
+NAME_KM = 15.0
+def core(n):
+    import re
+    return re.sub(r'(역|시청|온천|공항|청년)$', '', re.sub(r'^(서|동|남|북|신)(?=..)', '', n))
+def related(a, b):
+    A, B = a['name'], b['name']
+    return (len(A) >= 2 and A in B) or (len(B) >= 2 and B in A) or (core(A) == core(B) and len(core(A)) >= 2)
+root = lambda x: root(into[x]) if x in into else x
+keep = [i for i in used if i not in into]
+groups = {}
+for i in keep:
+    for j in keep:
+        if i < j and ctry(st[i]) == ctry(st[j]) and related(st[i], st[j]) and dist(st[i], st[j]) < NAME_KM:
+            gi, gj = groups.get(i, {i}), groups.get(j, {j})
+            g = gi | gj
+            for x in g: groups[x] = g
+for g in {id(g): g for g in groups.values()}.values():
+    k = next((x for x in g if all(st[y]['name'] in st[x]['name'] and core(st[x]['name']) != st[y]['name'] for y in g if y != x)), None)  # 서원주처럼 앞글자만 붙은 이름은 아님
+    if k is None: k = max(g, key=lambda x: st[x]['on'])
+    for x in g:
+        if x != k: into[x] = k
+for j in list(into): into[j] = root(j)
 for j, i in into.items():
     a, b = st[i], st[j]
     merged.append(f"{a['name']} ← {b['name']} ({dist(a, b):.1f}km)")
