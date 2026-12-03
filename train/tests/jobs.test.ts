@@ -209,3 +209,14 @@ test('지나가지 않는 역으로 가는 일감은 그대로 실려 있다', (
   arriveIfDue(s, s.trains[0], 20 * 60_000)
   expect(j.at).toEqual({ train: 1 })
 })
+test('노선이 하나도 없을 때 생긴 일감은 환승 일감이 아니다', () => {
+  const s = newGame(0, 1) // 기차 1은 노선 없음
+  const j = spawnTo(s, 'seoul', 'daegu')
+  expect(j.transfer).toBe(false)
+})
+test('출발역을 지나는 노선이 없으면 환승 일감이 아니다(아직 판단할 노선이 없음)', () => {
+  const s = ready() // 노선: 서울–대전–대구–부산
+  s.stations.gwangju = { level: 1, facilities: [] }
+  const j = spawnTo(s, 'gwangju', 'busan')
+  expect(j.transfer).toBe(false)
+})

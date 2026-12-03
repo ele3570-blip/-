@@ -15,7 +15,7 @@ export function trackUsage(s: GameState, segId: string, exceptTrainId?: number):
   return s.trains.filter(t => t.id !== exceptTrainId && t.route.includes(segId)).length
 }
 
-function routeStations(route: string[]): Set<StationId> {
+export function routeStations(route: string[]): Set<StationId> {
   const set = new Set<StationId>()
   for (const id of route) { const seg = segment(id); set.add(seg.a); set.add(seg.b) }
   return set

@@ -1,7 +1,8 @@
 import { Container, Graphics, Text } from 'pixi.js'
-import { feature } from 'topojson-client'
+import { feature, mesh } from 'topojson-client'
 import type { Topology, GeometryCollection } from 'topojson-specification'
 import land from 'world-atlas/land-50m.json'
+import countries from 'world-atlas/countries-50m.json'
 import { SEGMENTS, STATIONS, type StationId } from '../core/data'
 import { MAP_HEIGHT, MAP_WIDTH, project } from '../core/geo'
 import { jobsAt } from '../core/jobs'
@@ -12,7 +13,7 @@ export type Selection = { station?: StationId; segment?: string; train?: number;
 export type Pick = { kind: 'station'; id: StationId } | { kind: 'segment'; id: string } | null
 
 const COLORS = {
-  sea: 0xcfe3f2, land: 0xf3efe6, coast: 0xc9c2b2, track: 0x5b6472, trackSea: 0x4a90c2,
+  sea: 0xcfe3f2, land: 0xf3efe6, coast: 0xc9c2b2, border: 0x8c7f68, track: 0x5b6472, trackSea: 0x4a90c2,
   route: 0xe0703a, draft: 0x2f9e5b, owned: 0x2b3a55, unowned: 0xffffff, select: 0xe0703a, label: 0x2b3a55,
 }
 
@@ -54,6 +55,23 @@ function drawLand(g: Graphics): number[][] {
     }
   }
   return rings
+}
+
+/** 나라와 나라 사이 경계선(해안선 제외)을 지도 좌표의 꺾은선들로 만든다. 지도 끝을 넘는 곳에서는 끊는다. */
+function borderLines(): Pt[][] {
+  const topo = countries as unknown as Topology<{ countries: GeometryCollection }>
+  const m = mesh(topo, topo.objects.countries, (a, b) => a !== b)
+  const out: Pt[][] = []
+  for (const line of m.coordinates) {
+    let cur: Pt[] = []
+    for (const [lon, lat] of line) {
+      const p = project(lat, lon)
+      if (cur.length && Math.abs(p.x - cur[cur.length - 1].x) > MAP_WIDTH / 2) { if (cur.length > 1) out.push(cur); cur = [] }
+      cur.push(p)
+    }
+    if (cur.length > 1) out.push(cur)
+  }
+  return out
 }
 
 /** 육지 다각형 안에 있는지(홀짝 규칙). 동아시아 근처 다각형만 본다. */
@@ -101,6 +119,11 @@ export function createMap(world: Container) {
   chooseBends(landTester(drawLand(landLayer)))
   landLayer.mask = new Graphics().rect(0, 0, MAP_WIDTH, MAP_HEIGHT).fill(0xffffff)
   world.addChild(landLayer.mask, landLayer)
+  // 국경: 확대해도 화면에서 같은 굵기로 보이도록 배율이 바뀔 때만 다시 그린다
+  const borders = new Graphics()
+  const borderPts = borderLines()
+  let borderK = 0
+  world.addChild(borders)
   const tracks = new Graphics()
   const stations = new Graphics()
   const labels = new Container()
@@ -120,6 +143,15 @@ export function createMap(world: Container) {
   /** 확대 비율이 바뀌어도 화면에서 같은 크기로 보이도록 매번 다시 그린다. */
   function update(s: GameState, sel: Selection) {
     const k = 1 / world.scale.x
+    if (k !== borderK) {
+      borderK = k
+      borders.clear()
+      for (const line of borderPts) {
+        borders.moveTo(line[0].x, line[0].y)
+        for (const p of line.slice(1)) borders.lineTo(p.x, p.y)
+      }
+      borders.stroke({ width: 1.5 * k, color: COLORS.border, alpha: 1, join: 'round' })
+    }
     const editing = sel.editRouteOf !== undefined
     const selectedTrain = s.trains.find(t => t.id === (sel.editRouteOf ?? sel.train))
     const highlight = new Set(editing ? sel.draftRoute ?? [] : selectedTrain?.route ?? [])

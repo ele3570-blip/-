@@ -66,3 +66,12 @@ test('없어진 역·구간이 든 예전 저장도 이어서 할 수 있다', (
   expect(g.trains[1].at).toBe('seoul')
   expect(g.jobs.map(j => j.id)).toEqual([98])
 })
+
+test('예전 저장: 노선 없이 생겨 환승으로 잘못 붙은 일감은 한 번 고쳐진다', () => {
+  const s = newGame(0, 1) as unknown as Record<string, any>
+  delete s.jobRule
+  s.jobs.push({ id: 1, kind: 'passenger', from: 'seoul', to: 'daegu', baseReward: 10, transfer: true, at: { station: 'seoul' } })
+  const g = deserialize(JSON.stringify(s), 0)
+  expect(g.jobs[0].transfer).toBe(false)
+  expect(g.jobRule).toBe(2)
+})

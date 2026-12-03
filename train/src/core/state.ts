@@ -1,5 +1,6 @@
 import { CFG } from './config'
 import { SEGMENTS, STATIONS } from './data'
+import { routeStations } from './graph'
 import { CRATE_TIERS, TRAIN_TYPES, type GameState } from './types'
 
 export function newGame(now: number, seed = Math.floor(Math.random() * 2 ** 31)): GameState {
@@ -25,6 +26,7 @@ export function newGame(now: number, seed = Math.floor(Math.random() * 2 ** 31))
       crates: { common: 0, rare: 0, special: 0 },
     },
     nextSpawnAt,
+    jobRule: 2,
     missions: {
       day: '', daily: [], achievements: [],
       stats: { delivered: 0, coinsEarned: 0, cratesOpened: 0, transfersDelivered: 0, deliveredTo: {}, locomotivesBuilt: 0 },
@@ -41,7 +43,10 @@ export function deserialize(str: string | null, now: number): GameState {
   try {
     const parsed = JSON.parse(str)
     dropRemoved(parsed)
-    if (isValidState(parsed)) return parsed
+    if (isValidState(parsed)) {
+      fixTransferRule(parsed)
+      return parsed
+    }
   } catch {
     // 깨진 저장 데이터는 버리고 새로 시작한다
   }
@@ -85,6 +90,18 @@ function dropRemoved(x: unknown): void {
   if (Array.isArray(x.jobs)) {
     x.jobs = x.jobs.filter(j => !(isObj(j) && (gone(j.from) || gone(j.to) || (isObj(j.at) && gone(j.at.station)))))
   }
+}
+
+/**
+ * 예전 규칙에서는 노선이 하나도 없을 때 생긴 일감이 모두 환승 일감이 되었다.
+ * 한 번만, 아직 출발역에서 기다리는 일감 가운데 지금 출발역을 지나는 노선이 없는 것은 환승 표시를 뗀다.
+ */
+function fixTransferRule(s: GameState): void {
+  if ((s.jobRule ?? 1) >= 2) return
+  for (const j of s.jobs) {
+    if (j.transfer && 'station' in j.at && j.at.station === j.from && !s.trains.some(t => routeStations(t.route).has(j.from))) j.transfer = false
+  }
+  s.jobRule = 2
 }
 
 /** 저장 데이터의 모양을 검사한다. 하나라도 어긋나면 새 게임으로 시작한다. */

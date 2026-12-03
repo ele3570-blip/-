@@ -2,7 +2,7 @@ import { CFG } from './config'
 import { SEGMENTS, segmentKm, station, type StationId } from './data'
 import { distanceKm } from './geo'
 import { nextRandom } from './rng'
-import { pathInRoute, segmentBetween } from './graph'
+import { pathInRoute, routeStations, segmentBetween } from './graph'
 import { fail, OK, type GameState, type Job, type Result, type Train } from './types'
 
 // trains.ts가 이 파일을 쓰므로, 여기서는 trains.ts를 가져오지 않는다
@@ -55,8 +55,9 @@ export function spawnJob(s: GameState, st: StationId): Job | null {
   const crateChance = CFG.crateJobChance * (own.facilities.includes('souvenir') ? CFG.facilityEffect.souvenirCrate : 1)
   const roll = nextRandom(s)
   let job: Job
-  // 생기는 순간의 노선으로, 기차 하나가 출발역에서 목적지까지 갈 수 있는지 본다
-  const transfer = !s.trains.some(t => pathInRoute(t.route, st, to) !== null)
+  // 출발역을 지나는 노선이 있는데, 그중 어느 것으로도 목적지까지 한 번에 못 가면 환승 일감
+  const fromHere = s.trains.filter(t => routeStations(t.route).has(st))
+  const transfer = fromHere.length > 0 && !fromHere.some(t => pathInRoute(t.route, st, to) !== null)
   const base = { id: s.nextJobId++, from: st, to, transfer, at: { station: st } }
   if (roll < crateChance) {
     job = { ...base, kind: 'crate', baseReward: 0, crateTier: CFG.crateJobTier(km) }
