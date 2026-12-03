@@ -168,6 +168,7 @@ const CFG = {
   loan: {
     base: 30_000_000, assetRatio: 0.5, step: 10_000_000,
     grades: {
+      S: { rate: 0.0012, limitMul: 1.5, desc: '최근 30일 매일 흑자, 30일 만족도 80% 이상' },
       A: { rate: 0.002, limitMul: 1.2, desc: '최근 7일 흑자, 만족도 70% 이상' },
       B: { rate: 0.003, limitMul: 1.0, desc: '최근 7일 흑자' },
       C: { rate: 0.0045, limitMul: 0.8, desc: '기록이 없거나 적자지만 만족도 50% 이상' },
@@ -1373,12 +1374,20 @@ function assetValue() {
   return v;
 }
 // 신용등급: 최근 7일 손익(이자 포함)과 만족도
+// S등급 조건: 최근 30일 하루도 빠짐없이 흑자(이자 포함) + 30일 평균 만족도 80% 이상. streak = 연속 흑자 일수
+function sGrade() {
+  const h = G.history; let streak = 0;
+  for (let k = h.length - 1; k >= 0; k--) { const x = h[k]; if (x.revenue - x.cost + (x.pso || 0) - (x.interest || 0) > 0) streak++; else break; }
+  const last = h.slice(-30), sats = last.filter(x => x.sat != null), sat = sats.length ? sats.reduce((a, x) => a + x.sat, 0) / sats.length : 0;
+  return { streak, sat, ok: streak >= 30 && sat >= 80 && !(G.money < 0 || G.negDays > 0) };
+}
 function creditGrade() {
   if (G.money < 0 || G.negDays > 0) return 'D';
   const h = G.history.slice(-7);
   if (!h.length) return 'C';
   const profit = h.reduce((a, x) => a + x.revenue - x.cost + (x.pso || 0) - (x.interest || 0), 0);
   const sats = h.filter(x => x.sat != null), sat = sats.length ? sats.reduce((a, x) => a + x.sat, 0) / sats.length : 0;
+  if (profit > 0 && sGrade().ok) return 'S';
   if (profit > 0) return sat >= 70 ? 'A' : 'B';
   return sat >= 50 ? 'C' : 'D';
 }
@@ -1690,7 +1699,7 @@ function setupNewGame() {
   rebuildNetwork();
 }
 
-root.SIM = { trackUpPlan, hwOptions, buyableSecs, legacySecs, lineRoutes, lineLoad, edgeRoutes, slotBase, slotMax, slotErr, lineLv, lvGateOf, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
+root.SIM = { sGrade, trackUpPlan, hwOptions, buyableSecs, legacySecs, lineRoutes, lineLoad, edgeRoutes, slotBase, slotMax, slotErr, lineLv, lvGateOf, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
   sectionPrice, buySection, missingSections, buySections, ownedKm, regionName, toKm, distKm, isOpen, lineElec, lineDbl, lineVmax, edgeOpen, edgeCap,
   kindOf, tierOf, needsElec, edgeAllowed, findPath, buildLegs, addRoute, routeTitle, routeKm, routeHasNonElec, routeOpen, routeTrains,
   legMinutes, edgeSpeed, cycleMinutes, headway, rideMinutes, rideKm, rebuildNetwork, planFrom, hourShare, peakAt, tick, satPct, closeDay, startNextDay,
