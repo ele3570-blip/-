@@ -4,9 +4,44 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
     <title>기차 경영</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; color: #2b3a55; }
+      #app { position: fixed; inset: 0; }
+      #ui { position: fixed; inset: 0; pointer-events: none; }
+      #ui > * { pointer-events: auto; }
+      #hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; }
+      #hud > * { pointer-events: auto; }
+      .money { background: #fff; border-radius: 10px; padding: 8px 14px; font-weight: 700; box-shadow: 0 1px 4px #0002; }
+      .coin { color: #b8860b; margin-right: 10px; } .ticket { color: #2f7bd9; }
+      .menu button { margin-left: 4px; }
+      #panel { position: absolute; top: 64px; right: 10px; bottom: 10px; width: 340px; overflow-y: auto; background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 2px 10px #0003; font-size: 14px; }
+      #panel > button:first-child, .box > button:first-child { float: right; }
+      #modal { position: absolute; inset: 0; background: #0005; display: flex; align-items: center; justify-content: center; }
+      #modal[hidden], #panel[hidden] { display: none; }
+      .box { background: #fff; border-radius: 12px; padding: 14px 18px; width: min(640px, 92vw); max-height: 80vh; overflow-y: auto; font-size: 14px; }
+      h2 { margin: 0 0 8px; font-size: 18px; } h3 { margin: 14px 0 6px; font-size: 14px; color: #5b6472; }
+      ul { padding-left: 18px; margin: 4px 0; } li { margin: 4px 0; }
+      button { font: inherit; font-size: 13px; border: 1px solid #c9ced8; background: #f6f7f9; border-radius: 8px; padding: 4px 10px; margin: 2px 2px; cursor: pointer; }
+      button.primary { background: #2b3a55; color: #fff; border-color: #2b3a55; }
+      button:disabled { opacity: .4; cursor: default; }
+      .muted { color: #8a93a3; } .hint { color: #e0703a; font-weight: 600; }
+      .bar { height: 8px; background: #eef0f3; border-radius: 4px; overflow: hidden; } .bar > div { height: 100%; background: #2f9e5b; }
+      .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px; color: #fff; }
+      .tag.passenger { background: #2f7bd9; } .tag.cargo { background: #b8860b; } .tag.crate { background: #8a4fd9; }
+      .cars { display: flex; flex-wrap: wrap; gap: 4px; }
+      .car { border: 1px solid #c9ced8; border-radius: 6px; padding: 2px 4px 2px 8px; font-size: 12px; }
+      .car button { padding: 0 6px; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .item { border: 1px solid #eef0f3; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+      table { border-collapse: collapse; width: 100%; } td, th { padding: 4px 6px; border-bottom: 1px solid #eef0f3; text-align: left; font-size: 13px; }
+      .row { margin: 4px 0; }
+      #toast { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); background: #2b3a55; color: #fff; padding: 8px 16px; border-radius: 20px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+      #toast.show { opacity: 1; }
+      @media (max-width: 700px) { #panel { top: auto; left: 10px; right: 10px; width: auto; height: 45vh; } }
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <div id="ui"></div>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

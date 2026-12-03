@@ -44,7 +44,7 @@ export const STATIONS: StationDef[] = [
   S('ulaanbaatar', '울란바토르', 47.92, 106.92, 'MN'),
 ]
 
-const SEA = new Set(['gwangju-jeju', 'busan-fukuoka'])
+const SEA = new Set(['gwangju-jeju'])
 const SEGMENT_PAIRS = [
   'seoul-gangneung', 'seoul-daejeon', 'daejeon-gwangju', 'daejeon-daegu', 'daegu-busan', 'gwangju-jeju',
   'seoul-pyongyang', 'pyongyang-sinuiju', 'gangneung-wonsan', 'wonsan-chongjin',

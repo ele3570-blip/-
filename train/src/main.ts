@@ -1,28 +1,78 @@
 import { Application, Container } from 'pixi.js'
-import { newGame } from './core/state'
+import { deserialize, serialize } from './core/state'
 import { advance } from './core/advance'
-import { createMap, type Selection } from './render/map'
+import { sendTrain } from './core/trains'
+import { createMap } from './render/map'
 import { createTrainLayer } from './render/trains'
 import { attachCamera } from './render/camera'
+import { segmentPoints, pointAlong, stationXY } from './render/lines'
+import { mountUI } from './ui/index'
+import type { UISelection } from './ui/context'
+import type { StationId } from './core/data'
+
+const SAVE_KEY = 'train-save'
+const state = deserialize(localStorage.getItem(SAVE_KEY), Date.now())
+advance(state, Date.now())
+const save = () => localStorage.setItem(SAVE_KEY, serialize(state))
 
 const app = new Application()
 await app.init({ resizeTo: window, background: '#cfe3f2', antialias: true, resolution: window.devicePixelRatio, autoDensity: true })
 document.getElementById('app')!.appendChild(app.canvas)
-
-const state = newGame(Date.now())
 const world = new Container()
 app.stage.addChild(world)
 const map = createMap(world)
-const trains = createTrainLayer(world)
-const selection: Selection = {}
+const trainLayer = createTrainLayer(world)
+const sel: UISelection = {}
+
+const ui = mountUI(document.getElementById('ui')!, () => state, sel, (s, now) => { advance(s, now); save() })
+
 attachCamera(app, world, (x, y) => {
-  const p = map.pick(x, y)
-  selection.station = p?.kind === 'station' ? p.id : undefined
+  const now = Date.now()
+  const picked = map.pick(x, y)
+  // 노선 편집 중: 구간을 눌러 넣고 뺀다
+  if (sel.editRouteOf !== undefined) {
+    if (picked?.kind === 'segment') {
+      const d = sel.draftRoute ?? []
+      sel.draftRoute = d.includes(picked.id) ? d.filter(r => r !== picked.id) : [...d, picked.id]
+      ui.refresh(true)
+    }
+    return
+  }
+  // 목적지 찍기 중: 역을 누르면 출발
+  if (sel.pickDestFor !== undefined && picked?.kind === 'station') {
+    const id = sel.pickDestFor
+    ui.act((s, n) => {
+      const r = sendTrain(s, id, picked.id, n)
+      if (r.ok) sel.pickDestFor = undefined
+      return r
+    })
+    return
+  }
+  const trainId = trainLayer.pick(state, now, x, y)
+  ui.clearSelection()
+  if (trainId !== null) sel.train = trainId
+  else if (picked?.kind === 'station') sel.station = picked.id
+  else if (picked?.kind === 'segment') sel.segment = picked.id
+  ui.refresh(true)
 })
 
 app.ticker.add(() => {
   const now = Date.now()
   advance(state, now)
-  map.update(state, selection)
-  trains.draw(state, now, selection.train)
+  map.update(state, sel)
+  trainLayer.draw(state, now, sel.editRouteOf ?? sel.train)
 })
+setInterval(() => ui.refresh(), 1000)
+setInterval(save, 5000)
+document.addEventListener('visibilitychange', save)
+window.addEventListener('pagehide', save)
+ui.refresh(true)
+
+// 화면 확인 스크립트(scripts/smoke.mjs)용: 지도 좌표를 화면 좌표로 바꿔 준다
+const toScreen = (p: { x: number; y: number }) => world.toGlobal(p)
+;(window as unknown as { __train: unknown }).__train = {
+  state: () => state,
+  stationScreen: (id: StationId) => toScreen(stationXY(id)),
+  segmentScreen: (id: string) => toScreen(pointAlong(segmentPoints(id), 0.5)),
+  trainScreen: (id: number) => toScreen(trainLayer.position(state, Date.now(), id)!),
+}

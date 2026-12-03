@@ -2,10 +2,11 @@ import { Container, Graphics, Text } from 'pixi.js'
 import { feature } from 'topojson-client'
 import type { Topology, GeometryCollection } from 'topojson-specification'
 import land from 'world-atlas/land-50m.json'
-import { SEGMENTS, STATIONS, station, type StationId } from '../core/data'
+import { SEGMENTS, STATIONS, type StationId } from '../core/data'
 import { MAP_HEIGHT, MAP_WIDTH, project } from '../core/geo'
 import { jobsAt } from '../core/jobs'
 import type { GameState } from '../core/types'
+import { chooseBends, distToPolyline, segmentPoints, stationXY, type Pt } from './lines'
 
 export type Selection = { station?: StationId; train?: number; editRouteOf?: number; draftRoute?: string[] }
 export type Pick = { kind: 'station'; id: StationId } | { kind: 'segment'; id: string } | null
@@ -15,13 +16,9 @@ const COLORS = {
   route: 0xe0703a, draft: 0x2f9e5b, owned: 0x2b3a55, unowned: 0xffffff, select: 0xe0703a, label: 0x2b3a55,
 }
 
-function stationXY(id: StationId) {
-  const s = station(id)
-  return project(s.lat, s.lon)
-}
-
 /** 육지를 한 번 그린다. 지도 끝(25°W)을 넘는 다각형은 이어 붙인 뒤 양쪽에 한 번씩 그린다. */
-function drawLand(g: Graphics) {
+function drawLand(g: Graphics): number[][] {
+  const rings: number[][] = []
   g.rect(0, 0, MAP_WIDTH, MAP_HEIGHT).fill(COLORS.sea)
   const topo = land as unknown as Topology<{ land: GeometryCollection }>
   const fc = feature(topo, topo.objects.land) as GeoJSON.FeatureCollection | GeoJSON.Feature
@@ -48,6 +45,7 @@ function drawLand(g: Graphics) {
         // 남극처럼 지구를 한 바퀴 도는 땅: 아래쪽 끝으로 닫는다
         pts.push(xs[xs.length - 1], MAP_HEIGHT, xs[0], MAP_HEIGHT)
       }
+      rings.push(pts)
       for (const shift of [0, -MAP_WIDTH, MAP_WIDTH]) {
         if (shift === 0 || (shift < 0 ? maxX > MAP_WIDTH : minX < 0)) {
           g.poly(pts.map((v, i) => (i % 2 === 0 ? v + shift : v))).fill(COLORS.land).stroke({ width: 0.4, color: COLORS.coast })
@@ -55,27 +53,52 @@ function drawLand(g: Graphics) {
       }
     }
   }
+  return rings
 }
 
-function dashed(g: Graphics, x1: number, y1: number, x2: number, y2: number, dash: number, width: number, color: number) {
-  const len = Math.hypot(x2 - x1, y2 - y1)
-  const n = Math.max(1, Math.floor(len / (dash * 2)))
-  for (let i = 0; i < n; i++) {
-    const a = (i * 2 * dash) / len, b = Math.min(1, ((i * 2 + 1) * dash) / len)
-    g.moveTo(x1 + (x2 - x1) * a, y1 + (y2 - y1) * a).lineTo(x1 + (x2 - x1) * b, y1 + (y2 - y1) * b)
+/** 육지 다각형 안에 있는지(홀짝 규칙). 동아시아 근처 다각형만 본다. */
+function landTester(rings: number[][]): (p: Pt) => boolean {
+  const near = rings.filter(r => {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+    for (let i = 0; i < r.length; i += 2) {
+      minX = Math.min(minX, r[i]); maxX = Math.max(maxX, r[i]); minY = Math.min(minY, r[i + 1]); maxY = Math.max(maxY, r[i + 1])
+    }
+    return maxX > 1100 && minX < 1800 && maxY > 300 && minY < 800
+  })
+  return p => {
+    let inside = false
+    for (const r of near) {
+      for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+        const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]
+        if (yi > p.y !== yj > p.y && p.x < ((xj - xi) * (p.y - yi)) / (yj - yi) + xi) inside = !inside
+      }
+    }
+    return inside
+  }
+}
+
+function dashed(g: Graphics, pts: Pt[], dash: number, width: number, color: number) {
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1], q = pts[i]
+    const len = Math.hypot(q.x - p.x, q.y - p.y)
+    const n = Math.max(1, Math.floor(len / (dash * 2)))
+    for (let j = 0; j < n; j++) {
+      const a = (j * 2 * dash) / len, b = Math.min(1, ((j * 2 + 1) * dash) / len)
+      g.moveTo(p.x + (q.x - p.x) * a, p.y + (q.y - p.y) * a).lineTo(p.x + (q.x - p.x) * b, p.y + (q.y - p.y) * b)
+    }
   }
   g.stroke({ width, color })
 }
 
-function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
-  const dx = bx - ax, dy = by - ay
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)))
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+function solid(g: Graphics, pts: Pt[], width: number, color: number) {
+  g.moveTo(pts[0].x, pts[0].y)
+  for (const p of pts.slice(1)) g.lineTo(p.x, p.y)
+  g.stroke({ width, color, join: 'round', cap: 'round' })
 }
 
 export function createMap(world: Container) {
   const landLayer = new Graphics()
-  drawLand(landLayer)
+  chooseBends(landTester(drawLand(landLayer)))
   landLayer.mask = new Graphics().rect(0, 0, MAP_WIDTH, MAP_HEIGHT).fill(0xffffff)
   world.addChild(landLayer.mask, landLayer)
   const tracks = new Graphics()
@@ -102,13 +125,13 @@ export function createMap(world: Container) {
     const highlight = new Set(editing ? sel.draftRoute ?? [] : selectedTrain?.route ?? [])
     tracks.clear()
     for (const seg of SEGMENTS) {
-      const a = stationXY(seg.a), b = stationXY(seg.b)
+      const pts = segmentPoints(seg.id)
       const n = s.tracks[seg.id] ?? 1
       const width = (1 + n) * k
       const color = highlight.has(seg.id) ? (editing ? COLORS.draft : COLORS.route) : seg.sea ? COLORS.trackSea : COLORS.track
       const w = highlight.has(seg.id) ? width + 2 * k : width
-      if (seg.sea) dashed(tracks, a.x, a.y, b.x, b.y, 6 * k, w, color)
-      else tracks.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: w, color })
+      if (seg.sea) dashed(tracks, pts, 6 * k, w, color)
+      else solid(tracks, pts, w, color)
     }
     stations.clear()
     for (const st of STATIONS) {
@@ -140,8 +163,7 @@ export function createMap(world: Container) {
     if (best) return best
     bestD = 8 * k
     for (const seg of SEGMENTS) {
-      const a = stationXY(seg.a), b = stationXY(seg.b)
-      const d = distToSegment(worldX, worldY, a.x, a.y, b.x, b.y)
+      const d = distToPolyline(worldX, worldY, segmentPoints(seg.id))
       if (d < bestD) { bestD = d; best = { kind: 'segment', id: seg.id } }
     }
     return best
