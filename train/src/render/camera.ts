@@ -17,14 +17,14 @@ export function attachCamera(app: Application, world: Container, onTap: (worldX:
     world.position.set(world.position.x + sx - after.x, world.position.y + sy - after.y)
   }
 
-  function fitEastAsia() {
-    const a = project(50, 95), b = project(20, 150)
+  function fitStartView() {
+    const a = project(44, 118), b = project(30, 144)
     const w = app.screen.width, h = app.screen.height
     const s = Math.min(w / (b.x - a.x), h / (b.y - a.y))
     world.scale.set(s)
     world.position.set(-a.x * s + (w - (b.x - a.x) * s) / 2, -a.y * s + (h - (b.y - a.y) * s) / 2)
   }
-  fitEastAsia()
+  fitStartView()
 
   app.stage.eventMode = 'static'
   app.stage.hitArea = app.screen
@@ -69,5 +69,5 @@ export function attachCamera(app: Application, world: Container, onTap: (worldX:
   }, { passive: false })
   app.renderer.on('resize', () => { app.stage.hitArea = app.screen })
 
-  return { fitEastAsia }
+  return { fitStartView }
 }
