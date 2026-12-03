@@ -1,7 +1,7 @@
 """시험판 만들기: 간이역(하루 승차 200명 미만 한국 역)과 광역열차를 뺀 판
 - train/web/data_lite.js: 한국 간이역을 선로에서 빼고(앞뒤 거리는 더함) 빈 자리(gone)로 남김. 갈림역·선로 끝 역은 남김
   그다음 가까운 역(MERGE_KM 안, 같은 나라)은 승차가 많은 역 하나로 합침(승하차는 더함, 합쳐진 역은 빈 자리)
-  같은 도시 이름 역(김천구미·김천·구미 등)은 NAME_KM 안이면 하나로
+  같은 도시 이름 역(김천구미·김천·구미 등)은 NAME_KM 안이면 하나로, MANUAL 묶음(동해·묵호·삼척)도 하나로
 - train/web/lite.html: dev.html(개발자용 속도) + window.RAIL_LITE(광역열차 없음, 저장 칸 따로) + data_lite.js
 사용법: python3 train/scripts/make_lite.py (make_dev.py 다음에)
 """
@@ -64,6 +64,14 @@ for g in {id(g): g for g in groups.values()}.values():
     k = next((x for x in g if all(st[y]['name'] in st[x]['name'] and core(st[x]['name']) != st[y]['name'] for y in g if y != x)), None)  # 서원주처럼 앞글자만 붙은 이름은 아님
     if k is None: k = max(g, key=lambda x: st[x]['on'])
     for x in g:
+        if x != k: into[x] = k
+# 손으로 고른 묶음(첫 역 이름으로 남음)
+MANUAL = [['동해', '묵호', '삼척']]
+byn = {st[i]['name']: i for i in used}
+for names in MANUAL:
+    k = root(byn[names[0]])
+    for n in names[1:]:
+        x = root(byn[n])
         if x != k: into[x] = k
 for j in list(into): into[j] = root(j)
 for j, i in into.items():
