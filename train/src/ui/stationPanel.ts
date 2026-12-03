@@ -26,7 +26,7 @@ export function renderStation(c: UICtx, id: StationId): string {
   if (own.facilities.length < CFG.facilitySlots(own.level)) {
     h += '<div class="grid">'
     for (const f of FACILITY_TYPES.filter(f => !own.facilities.includes(f))) {
-      h += `<div class="item"><b>${T.facility[f]}</b><span class="muted">${T.facilityDesc[f]}</span>${c.a.btn(`${T.station.build} ● ${num(CFG.facilityCost)}`, () => c.act(g => buildFacility(g, id, f)))}</div>`
+      h += `<div class="item"><b>${T.facility[f]}</b><span class="muted">${T.facilityDesc[f]}</span>${c.a.btn(`${T.station.build} ● ${num(CFG.facilityCost)}`, () => c.act((g, now) => buildFacility(g, id, f, now)))}</div>`
     }
     h += '</div>'
   }

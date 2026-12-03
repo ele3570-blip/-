@@ -53,6 +53,7 @@ export function sendTrain(s: GameState, trainId: number, to: StationId, now: num
   const t = findTrain(s, trainId)
   if (!t) return fail('noTrain')
   if (t.trip) return fail('trainMoving')
+  if (to === t.at) return fail('alreadyHere')
   const p = pathInRoute(t.route, t.at, to)
   if (!p) return fail('notInRoute')
   if (!(to in s.stations)) return fail('destNotOwned')

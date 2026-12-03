@@ -47,3 +47,8 @@ test('사업권 없는 지역이 끝에 걸린 구간은 segmentLocked', () => {
   s.regions = []
   expect(validateRoute(s, 1, ['seoul-daejeon'])).toEqual({ ok: false, reason: 'segmentLocked' })
 })
+
+test('같은 구간을 두 번 넣으면 routeDuplicate', () => {
+  const s = newGame(0, 1)
+  expect(validateRoute(s, 1, ['seoul-daejeon', 'seoul-daejeon'])).toEqual({ ok: false, reason: 'routeDuplicate' })
+})

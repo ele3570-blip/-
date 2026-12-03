@@ -51,7 +51,7 @@ export const T = {
   reasons: {
     notEnoughCoins: '코인이 모자랍니다', notEnoughTickets: '티켓이 모자랍니다', notEnoughFuel: '연료가 모자랍니다',
     notInRoute: '노선 안의 역이 아닙니다', destNotOwned: '사지 않은 역에는 설 수 없습니다', trainMoving: '달리는 중입니다',
-    trainNotMoving: '정차 중입니다', routeEmpty: '구간을 하나 이상 넣으세요', routeNotConnected: '노선이 끊겨 있습니다',
+    trainNotMoving: '정차 중입니다', alreadyHere: '이미 이 역에 있습니다', routeDuplicate: '같은 구간이 두 번 들어 있습니다', routeEmpty: '구간을 하나 이상 넣으세요', routeNotConnected: '노선이 끊겨 있습니다',
     routeMissingCurrentStation: '기차가 서 있는 역이 노선에 있어야 합니다', segmentLocked: '사업권이 없는 구간입니다',
     trackFull: '선로가 꽉 찼습니다. 선로를 늘리세요', noFreeCar: '빈 칸이 없습니다', jobNotHere: '이 역의 일감이 아닙니다',
     jobNotOnTrain: '이 기차에 실린 일감이 아닙니다', stationNotOwned: '내 역이 아닙니다', storageFull: '적재 칸이 꽉 찼습니다',

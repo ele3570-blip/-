@@ -38,7 +38,7 @@ export function validateRoute(s: GameState, trainId: number, route: string[]): R
   const train = s.trains.find(t => t.id === trainId)
   if (!train) return fail('noTrain')
   if (route.length === 0) return fail('routeEmpty')
-  if (new Set(route).size !== route.length) return fail('routeNotConnected')
+  if (new Set(route).size !== route.length) return fail('routeDuplicate')
   if (!isConnected(route)) return fail('routeNotConnected')
   if (!routeStations(route).has(train.at)) return fail('routeMissingCurrentStation')
   for (const id of route) if (!segmentUsable(s, id)) return fail('segmentLocked')

@@ -1,6 +1,6 @@
 import { CFG } from './config'
 import { REGIONS, segment, segmentKm, station, type RegionId, type StationId } from './data'
-import { findTrain } from './trains'
+import { findTrain, settleFuel } from './trains'
 import { fail, OK, type FacilityType, type GameState, type LocoStat, type Result } from './types'
 
 
@@ -54,13 +54,15 @@ export function upgradeStation(s: GameState, st: StationId): Result {
   return OK
 }
 
-export function buildFacility(s: GameState, st: StationId, type: FacilityType): Result {
+export function buildFacility(s: GameState, st: StationId, type: FacilityType, now: number): Result {
   const own = s.stations[st]
   if (!own) return fail('stationNotOwned')
   if (own.facilities.includes(type)) return fail('facilityExists')
   if (own.facilities.length >= CFG.facilitySlots(own.level)) return fail('noFacilitySlot')
   const r = pay(s, CFG.facilityCost)
   if (!r.ok) return r
+  // 차고는 충전 속도를 바꾸므로, 그 전까지 찬 연료를 먼저 확정해 둔다
+  for (const t of s.trains) if (t.trip === null && t.at === st) settleFuel(s, t, now)
   own.facilities.push(type)
   return OK
 }

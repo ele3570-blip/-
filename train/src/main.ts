@@ -77,7 +77,8 @@ ui.refresh(true)
 // 화면 확인 스크립트(scripts/smoke.mjs)용: 지도 좌표를 화면 좌표로 바꿔 준다
 const toScreen = (p: { x: number; y: number }) => world.toGlobal(p)
 ;(window as unknown as { __train: unknown }).__train = {
-  state: () => state,
+  // 테스트용으로 읽기만 하도록 복사본을 준다
+  state: () => structuredClone(state),
   stationScreen: (id: StationId) => toScreen(stationXY(id)),
   segmentScreen: (id: string) => toScreen(pointAlong(segmentPoints(id), 0.5)),
   trainScreen: (id: number) => toScreen(trainLayer.position(state, Date.now(), id)!),

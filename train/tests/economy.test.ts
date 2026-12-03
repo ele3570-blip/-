@@ -1,4 +1,5 @@
 import { newGame } from '../src/core/state'
+import { currentFuel } from '../src/core/trains'
 import {
   buyStation, buyRegion, upgradeStation, buildFacility, upgradeTrack, upgradeLocomotive, buyCar,
   stationPrice, stationUpgradePrice, trackUpgradePrice, locoUpgradePrice,
@@ -42,17 +43,17 @@ test('역 3등급: 시설 칸 3, 적재 칸 8, 창고 있으면 11', () => {
   s.coins = 1e6
   upgradeStation(s, 'seoul'); upgradeStation(s, 'seoul')
   expect(storageCapacity(s, 'seoul')).toBe(8)
-  expect(buildFacility(s, 'seoul', 'warehouse')).toEqual({ ok: true })
+  expect(buildFacility(s, 'seoul', 'warehouse', 0)).toEqual({ ok: true })
   expect(storageCapacity(s, 'seoul')).toBe(11)
 })
 test('시설: 칸이 없으면 noFacilitySlot, 같은 시설은 facilityExists', () => {
   const s = newGame(0, 1)
-  expect(buildFacility(s, 'seoul', 'restaurant')).toEqual({ ok: true })
+  expect(buildFacility(s, 'seoul', 'restaurant', 0)).toEqual({ ok: true })
   expect(s.coins).toBe(600)
-  expect(buildFacility(s, 'seoul', 'store')).toEqual({ ok: false, reason: 'noFacilitySlot' })
+  expect(buildFacility(s, 'seoul', 'store', 0)).toEqual({ ok: false, reason: 'noFacilitySlot' })
   s.stations.seoul.level = 2
-  expect(buildFacility(s, 'seoul', 'restaurant')).toEqual({ ok: false, reason: 'facilityExists' })
-  expect(buildFacility(s, 'daejeon', 'store')).toEqual({ ok: false, reason: 'stationNotOwned' })
+  expect(buildFacility(s, 'seoul', 'restaurant', 0)).toEqual({ ok: false, reason: 'facilityExists' })
+  expect(buildFacility(s, 'daejeon', 'store', 0)).toEqual({ ok: false, reason: 'stationNotOwned' })
 })
 test('선로: ceil(km×2×현재선), 최대 3선', () => {
   const s = newGame(0, 1)
@@ -82,4 +83,15 @@ test('차량 사기: 객차·화물차 150', () => {
   expect(s.coins).toBe(700)
   s.coins = 0
   expect(buyCar(s, 'cargo')).toEqual({ ok: false, reason: 'notEnoughCoins' })
+})
+
+test('차고를 지어도 그 전에 흐른 시간은 원래 속도로 충전된다', () => {
+  const s = newGame(0, 1)
+  const t = s.trains[0]
+  t.fuelKm = 0; t.fuelUpdatedAt = 0
+  // 5분 동안 보통 속도(10분에 가득)로 절반 충전
+  expect(buildFacility(s, 'seoul', 'garage', 5 * 60_000)).toEqual({ ok: true })
+  expect(currentFuel(s, t, 5 * 60_000)).toBeCloseTo(300, 5)
+  // 그 뒤 차고 속도(5분에 가득)로 남은 절반은 2.5분
+  expect(currentFuel(s, t, 7.5 * 60_000)).toBeCloseTo(600, 5)
 })

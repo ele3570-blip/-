@@ -152,3 +152,8 @@ test('기차 위치는 경로를 거리 비율로 보간한다', () => {
   const mid = trainPosition(t, t.trip!.arriveAt / 2)
   expect(mid.lat).toBeLessThan(37.57); expect(mid.lat).toBeGreaterThan(35.87)
 })
+
+test('지금 서 있는 역을 목적지로 고르면 alreadyHere', () => {
+  const s = ready()
+  expect(sendTrain(s, 1, 'seoul', 0)).toEqual({ ok: false, reason: 'alreadyHere' })
+})
