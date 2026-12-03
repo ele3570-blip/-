@@ -26,6 +26,10 @@ function parkedAtOwned(s: GameState, t: Train): boolean {
 
 export function currentFuel(s: GameState, t: Train, now: number): number {
   const cap = fuelCapacityKm(t)
+  if (t.trip) {
+    const frac = Math.min(1, Math.max(0, (now - t.trip.departAt) / (t.trip.arriveAt - t.trip.departAt || 1)))
+    return Math.max(0, Math.min(t.fuelKm, cap) - (t.trip.fuel ?? 0) * frac)
+  }
   if (!parkedAtOwned(s, t)) return Math.min(t.fuelKm, cap)
   const fullMs = s.stations[t.at].facilities.includes('garage') ? CFG.refuelFullMsWithGarage : CFG.refuelFullMs
   const elapsed = Math.max(0, now - t.fuelUpdatedAt)
@@ -60,9 +64,9 @@ export function sendTrain(s: GameState, trainId: number, to: StationId, now: num
   const fuel = currentFuel(s, t, now)
   const need = p.km * fuelPerKm(t)
   if (fuel + 1e-9 < need) return fail('notEnoughFuel')
-  t.fuelKm = fuel - need
+  t.fuelKm = fuel
   t.fuelUpdatedAt = now
-  t.trip = { path: p.path, km: p.km, departAt: now, arriveAt: now + (p.km / speedKmPerMin(t)) * 60_000 }
+  t.trip = { path: p.path, km: p.km, departAt: now, arriveAt: now + (p.km / speedKmPerMin(t)) * 60_000, fuel: need }
   return OK
 }
 
@@ -70,6 +74,7 @@ export function arriveIfDue(s: GameState, t: Train, now: number): boolean {
   void s
   if (!t.trip || now < t.trip.arriveAt) return false
   t.at = t.trip.path[t.trip.path.length - 1]
+  t.fuelKm = Math.max(0, t.fuelKm - (t.trip.fuel ?? 0))
   t.fuelUpdatedAt = t.trip.arriveAt
   t.trip = null
   return true

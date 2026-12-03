@@ -74,7 +74,7 @@ test('도착 후 내 역에 서 있으면 연료가 시간만큼 찬다', () => 
   sendTrain(s, 1, 'busan', T0)
   const t = s.trains[0]
   const arrive = t.trip!.arriveAt
-  const left = t.fuelKm
+  const left = 600 - t.trip!.km
   advance(s, arrive + 5 * MIN)
   expect(currentFuel(s, t, arrive + 5 * MIN)).toBeCloseTo(Math.min(600, left + 300), 5)
 })

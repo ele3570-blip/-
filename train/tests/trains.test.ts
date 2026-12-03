@@ -20,11 +20,24 @@ test('증기 기관차 서울→부산(대전·대구 경유) 10분 ±1분', () 
   expect(min).toBeLessThan(11)
   expect(s.trains[0].trip!.path).toEqual(['seoul', 'daejeon', 'daegu', 'busan'])
 })
-test('출발하면 거리만큼 연료가 줄어든다', () => {
+test('연료는 달리는 동안 서서히 줄고, 도착하면 거리만큼 줄어 있다', () => {
   const s = ready()
   sendTrain(s, 1, 'busan', 0)
   const t = s.trains[0]
-  expect(t.fuelKm).toBeCloseTo(600 - t.trip!.km, 5)
+  const { km, arriveAt } = t.trip!
+  expect(currentFuel(s, t, 0)).toBeCloseTo(600, 5)
+  expect(currentFuel(s, t, arriveAt / 2)).toBeCloseTo(600 - km / 2, 5)
+  arriveIfDue(s, t, arriveAt)
+  expect(currentFuel(s, t, arriveAt)).toBeCloseTo(600 - km, 5)
+})
+test('빨리 도착시켜도 연료는 거리만큼 다 쓴다', () => {
+  const s = ready()
+  s.tickets = 100
+  sendTrain(s, 1, 'busan', 0)
+  const t = s.trains[0]
+  const km = t.trip!.km
+  expect(fastArrive(s, 1, MIN)).toEqual({ ok: true })
+  expect(currentFuel(s, t, MIN)).toBeCloseTo(600 - km, 5)
 })
 test('연료 모자라면 notEnoughFuel, 상태 그대로', () => {
   const s = ready()
@@ -75,11 +88,11 @@ test('사지 않은 역에서는 충전되지 않는다', () => {
   t.at = 'daejeon'; t.fuelKm = 10
   expect(currentFuel(s, t, 60 * MIN)).toBe(10)
 })
-test('달리는 중에는 충전되지 않는다', () => {
+test('달리는 중에는 충전되지 않고 줄기만 한다', () => {
   const s = ready()
   sendTrain(s, 1, 'busan', 0)
   const t = s.trains[0]
-  expect(currentFuel(s, t, 5 * MIN)).toBe(t.fuelKm)
+  expect(currentFuel(s, t, 5 * MIN)).toBeLessThan(600)
 })
 test('연료차를 붙이면 용량 +400, 종류가 다르면 fuelTypeMismatch', () => {
   const s = ready()

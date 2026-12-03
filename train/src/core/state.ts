@@ -61,6 +61,7 @@ function isValidState(x: unknown): x is GameState {
   for (const t of x.trains) {
     if (!isObj(t) || !isNum(t.id) || !TRAIN_TYPES.includes(t.type as never) || !stationIds.has(t.at as string)) return false
     if (!Array.isArray(t.cars) || !Array.isArray(t.route) || !isObj(t.upgrades) || !isNum(t.fuelKm) || !isNum(t.fuelUpdatedAt)) return false
+    if (isObj(t.trip) && t.trip.fuel !== undefined && !isNum(t.trip.fuel)) return false
   }
   for (const j of x.jobs) if (!isObj(j) || !isObj(j.at) || typeof j.transfer !== 'boolean' || !stationIds.has(j.to as string)) return false
   const inv = x.inventory
