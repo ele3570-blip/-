@@ -138,6 +138,8 @@ const realSpec = l => l.real && (l.real.elec !== S.lineElec(l) || l.real.dbl !==
 const lvLocked = need => S.level() < need;
 const lockTag = need => `🔒 회사 Lv${need}`; // 회사 레벨 조건(선로·열차 등급과 헷갈리지 않게 '회사'를 붙임)
 const canUnlock = id => !G.unlocked.has(id) && S.regionReachable(id) && !lvLocked(regionLv(id));
+// 지금 열 수 있는 지역(돈은 따로): 이어져 있고 회사 레벨·사업권·해저터널 조건을 다 채움 → 지도에서 연한 지역색으로 구분
+const openable = id => canUnlock(id) && CFG.unlockCost[id] != null && !(S.licenseOf(id) && !G.licenses.has(S.licenseOf(id))) && !(id.startsWith('jp_') && !G.tunnel?.done);
 
 // ───────────────────────── 노선 겹침: 구간마다 나란히 ─────────────────────────
 let edgeSlots = new Map(); // edgeId → [routeNo…]
@@ -252,8 +254,8 @@ function draw() {
     ring.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)));
     ctx.closePath(); ctx.fill(); ctx.stroke();
   }
-  // 땅(지역에 안 속한 곳: 제주 등)
-  ctx.fillStyle = '#eef1f4'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+  // 땅(게임 지역이 아닌 곳: 네이멍구·신장·티베트 등). 바다(#dfe9f3, 푸른빛)와 헷갈리지 않게 이웃 나라처럼 베이지
+  ctx.fillStyle = '#e9e6de'; ctx.strokeStyle = '#d4cfc4'; ctx.lineWidth = 1;
   for (const ring of land) {
     ctx.beginPath();
     ring.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)));
@@ -264,14 +266,19 @@ function draw() {
   for (const r of regionShapes) {
     const open = G.unlocked.has(r.id);
     // 조각마다 따로 칠함(한 경로로 칠하면 겹친 조각이 서로 지워짐)
+    const can = !open && openable(r.id);
     ctx.fillStyle = open ? REGION_COLOR[r.id] || '#f1f5f9' : hatch;
     for (const ring of r.rings) { ctx.beginPath(); ring.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))); ctx.closePath(); ctx.fill(); }
+    // 열 수 있는 지역: 빗금 위에 지역색을 반쯤 → 못 여는 회색 빗금과 한눈에 구분
+    if (can) { ctx.globalAlpha = 0.55; ctx.fillStyle = REGION_COLOR[r.id] || '#bbf7d0';
+      for (const ring of r.rings) { ctx.beginPath(); ring.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))); ctx.closePath(); ctx.fill(); }
+      ctx.globalAlpha = 1; }
     ctx.beginPath();
     for (const ring of r.rings) { ring.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))); ctx.closePath(); }
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
-    if (selRegion === r.id || (!open && canUnlock(r.id))) {
-      ctx.setLineDash(selRegion === r.id ? [] : [6, 5]);
-      ctx.strokeStyle = selRegion === r.id ? '#111827' : '#16a34a'; ctx.lineWidth = selRegion === r.id ? 2.5 : 1.8; ctx.stroke(); ctx.setLineDash([]);
+    if (selRegion === r.id || can) {
+      ctx.setLineDash(selRegion === r.id ? [] : [7, 4]);
+      ctx.strokeStyle = selRegion === r.id ? '#111827' : '#16a34a'; ctx.lineWidth = selRegion === r.id ? 2.5 : 2.4; ctx.stroke(); ctx.setLineDash([]);
     }
   }
   // 지역 이름과 잠금 표시(확대하면 흐려짐)
@@ -1139,6 +1146,9 @@ let showWaiting = (() => { try { return localStorage.getItem('korea-rail-wait') 
   const row = document.createElement('div'); row.className = 'lgrow';
   row.innerHTML = STATION_TIERS.map(t => `<span title="하루 승차 ${t.min.toLocaleString()}명 이상">${svg(t)}${t.name.replace('역', '')}</span>`).join('');
   $('legend').appendChild(row);
+  const rg = document.createElement('div'); rg.className = 'lgrow';
+  rg.innerHTML = `<span><i style="width:16px;height:11px;border-radius:2px;background:#c7e9d0;outline:2px dashed #16a34a;outline-offset:-2px"></i>열 수 있는 지역</span><span><i style="width:16px;height:11px;border-radius:2px;background:repeating-linear-gradient(135deg,#e5e7eb 0 3px,#cbd5e1 3px 5px)"></i>아직 못 여는 지역</span>`;
+  $('legend').appendChild(rg);
   const tg = document.createElement('div'); tg.className = 'lgrow';
   tg.innerHTML = `<span id="waitToggle" style="pointer-events:auto;cursor:pointer;user-select:none" title="역 옆 기다리는 승객 수 숫자 보이기·숨기기"></span>`;
   $('legend').appendChild(tg);
@@ -1727,7 +1737,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.92'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.93'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
