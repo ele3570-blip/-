@@ -26,7 +26,7 @@ export function renderTrainList(c: UICtx): string {
     h += `<td>${where}<br><span class="muted">${T.train.fuel} ${fuel}% · ${L.jobs} ${loaded}</span></td>`
     h += `<td>${c.a.btn(L.show, () => {
       const sel = c.sel
-      sel.station = undefined; sel.segment = undefined; sel.editRouteOf = undefined; sel.draftRoute = undefined; sel.pickDestFor = undefined
+      sel.station = undefined; sel.segment = undefined; sel.editRouteOf = undefined; sel.draftRoute = undefined; sel.pickDestFor = undefined; sel.pickPath = undefined
       sel.train = t.id
       c.focusTrain(t.id)
       c.setModal(null)

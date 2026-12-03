@@ -1,6 +1,6 @@
 import { newGame } from '../src/core/state'
 import {
-  sendTrain, setRoute, currentFuel, arriveIfDue, fastArrive, instantRefuel, attachCar, detachCar,
+  sendTrain, sendAlong, setRoute, currentFuel, arriveIfDue, fastArrive, instantRefuel, attachCar, detachCar,
   assembleTrain, trainPosition, fuelCapacityKm, maxCars,
 } from '../src/core/trains'
 
@@ -169,4 +169,27 @@ test('기차 위치는 경로를 거리 비율로 보간한다', () => {
 test('지금 서 있는 역을 목적지로 고르면 alreadyHere', () => {
   const s = ready()
   expect(sendTrain(s, 1, 'seoul', 0)).toEqual({ ok: false, reason: 'alreadyHere' })
+})
+
+test('sendAlong: 고른 역 순서대로 달린다', () => {
+  const s = ready()
+  expect(sendAlong(s, 1, ['seoul', 'daejeon', 'daegu'], 0)).toEqual({ ok: true })
+  expect(s.trains[0].trip!.path).toEqual(['seoul', 'daejeon', 'daegu'])
+})
+test('sendAlong: 시작은 지금 역, 이웃끼리만, 노선 안, 같은 역 두 번 안 됨, 끝은 내 역', () => {
+  const s = ready()
+  expect(sendAlong(s, 1, ['daejeon', 'daegu'], 0)).toEqual({ ok: false, reason: 'pathStart' })
+  expect(sendAlong(s, 1, ['seoul'], 0)).toEqual({ ok: false, reason: 'alreadyHere' })
+  expect(sendAlong(s, 1, ['seoul', 'daegu'], 0)).toEqual({ ok: false, reason: 'notInRoute' })
+  expect(sendAlong(s, 1, ['seoul', 'daejeon', 'seoul'], 0)).toEqual({ ok: false, reason: 'pathRepeat' })
+  expect(sendAlong(s, 1, ['seoul', 'daejeon'], 0)).toEqual({ ok: false, reason: 'destNotOwned' })
+  expect(sendAlong(s, 1, ['seoul', 'pyongyang'], 0)).toEqual({ ok: false, reason: 'notInRoute' })
+})
+test('도착하면 들어온 방향(직전 역)을 기억한다', () => {
+  const s = ready()
+  sendAlong(s, 1, ['seoul', 'daejeon', 'daegu'], 0)
+  const t = s.trains[0]
+  arriveIfDue(s, t, t.trip!.arriveAt)
+  expect(t.at).toBe('daegu')
+  expect(t.cameFrom).toBe('daejeon')
 })

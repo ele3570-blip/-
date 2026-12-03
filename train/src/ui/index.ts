@@ -79,7 +79,7 @@ export function mountUI(
 
   function clearSelection() {
     sel.station = undefined; sel.train = undefined; sel.segment = undefined
-    sel.editRouteOf = undefined; sel.draftRoute = undefined; sel.pickDestFor = undefined
+    sel.editRouteOf = undefined; sel.draftRoute = undefined; sel.pickDestFor = undefined; sel.pickPath = undefined
   }
 
   return { refresh, act, clearSelection, toast }

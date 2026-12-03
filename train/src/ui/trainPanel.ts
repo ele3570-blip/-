@@ -1,9 +1,10 @@
 import { station } from '../core/data'
-import { segment } from '../core/data'
+import { segment, segmentKm } from '../core/data'
+import { segmentBetween } from '../core/graph'
 import { locoUpgradePrice, upgradeLocomotive } from '../core/economy'
 import { jobsAt, jobsOn, loadJob, unloadJob } from '../core/jobs'
 import {
-  attachCar, currentFuel, detachCar, fastArrive, fastArriveCost, findTrain, fuelCapacityKm, instantRefuel, maxCars, setRoute,
+  attachCar, currentFuel, detachCar, fastArrive, fastArriveCost, findTrain, fuelCapacityKm, fuelPerKm, instantRefuel, maxCars, sendAlong, setRoute, speedKmPerMin,
 } from '../core/trains'
 import { CFG } from '../core/config'
 import type { LocoStat } from '../core/types'
@@ -40,9 +41,25 @@ export function renderTrain(c: UICtx, id: number): string {
   } else {
     h += `<p>${T.train.parkedAt}: <b>${esc(station(t.at).name)}</b></p>`
     h += `<p class="muted">${T.train.route}: ${t.route.length ? t.route.map(routeName).join(', ') : T.train.noRoute}</p>`
-    h += c.a.btn(T.train.editRoute, () => { c.sel.editRouteOf = id; c.sel.draftRoute = [...t.route]; c.sel.pickDestFor = undefined; c.act(() => {}) })
-    if (c.sel.pickDestFor === id) h += `<p class="hint">${T.train.pickingDest}</p>` + c.a.btn(T.train.cancel, () => { c.sel.pickDestFor = undefined; c.act(() => {}) })
-    else h += c.a.btn(T.train.pickDest, () => { c.sel.pickDestFor = id; c.act(() => {}) }, { primary: true, disabled: !t.route.length })
+    if (c.sel.pickDestFor === id) {
+      const pp = c.sel.pickPath ?? [t.at]
+      let km = 0
+      for (let i = 1; i < pp.length; i++) km += segmentKm(segmentBetween(pp[i - 1], pp[i])!)
+      const need = km * fuelPerKm(t)
+      h += `<p class="hint">${T.train.pickingDest}</p>`
+      h += `<p><b>${pp.map(st => esc(station(st).name)).join(' → ')}</b></p>`
+      if (pp.length > 1) h += `<p class="muted">${num(km)} km · ${T.train.fuel} ${num(need)} km · ${fmtTime((km / speedKmPerMin(t)) * 60_000)}</p>`
+      const last = pp[pp.length - 1]
+      const lastOwned = last in s.stations
+      if (pp.length > 1 && !lastOwned) h += `<p class="muted">${T.train.passOnly}</p>`
+      const stop = () => { c.sel.pickDestFor = undefined; c.sel.pickPath = undefined }
+      h += c.a.btn(T.train.depart, () => c.act((g, n) => { const r = sendAlong(g, id, pp, n); if (r.ok) stop(); return r }), { primary: true, disabled: pp.length < 2 || !lastOwned })
+      h += c.a.btn(T.train.undoStop, () => { c.sel.pickPath = pp.slice(0, -1); c.act(() => {}) }, { disabled: pp.length < 2 })
+      h += c.a.btn(T.train.cancel, () => { stop(); c.act(() => {}) })
+    } else {
+      h += c.a.btn(T.train.editRoute, () => { c.sel.editRouteOf = id; c.sel.draftRoute = [...t.route]; c.sel.pickDestFor = undefined; c.sel.pickPath = undefined; c.act(() => {}) })
+      h += c.a.btn(T.train.pickDest, () => { c.sel.pickDestFor = id; c.sel.pickPath = [t.at]; c.act(() => {}) }, { primary: true, disabled: !t.route.length })
+    }
     if (t.at in s.stations) h += c.a.btn(`${T.train.refuel} (🎫 ${CFG.instantRefuelTickets})`, () => c.act((g, n) => instantRefuel(g, id, n)), { disabled: fuel >= cap })
   }
 

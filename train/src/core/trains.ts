@@ -61,13 +61,34 @@ export function sendTrain(s: GameState, trainId: number, to: StationId, now: num
   if (to === t.at) return fail('alreadyHere')
   const p = pathInRoute(t.route, t.at, to)
   if (!p) return fail('notInRoute')
+  return sendAlong(s, trainId, p.path, now)
+}
+
+/**
+ * 고른 역 순서(path[0]은 지금 역)대로 달리게 한다.
+ * 이웃한 역끼리 노선 안의 구간으로 이어져 있어야 하고, 같은 역을 두 번 지날 수 없고, 마지막 역은 내 역이어야 한다.
+ */
+export function sendAlong(s: GameState, trainId: number, path: StationId[], now: number): Result {
+  const t = findTrain(s, trainId)
+  if (!t) return fail('noTrain')
+  if (t.trip) return fail('trainMoving')
+  if (path[0] !== t.at) return fail('pathStart')
+  if (path.length < 2) return fail('alreadyHere')
+  if (new Set(path).size !== path.length) return fail('pathRepeat')
+  let km = 0
+  for (let i = 1; i < path.length; i++) {
+    const seg = segmentBetween(path[i - 1], path[i])
+    if (!seg || !t.route.includes(seg.id)) return fail('notInRoute')
+    km += segmentKm(seg)
+  }
+  const to = path[path.length - 1]
   if (!(to in s.stations)) return fail('destNotOwned')
   const fuel = currentFuel(s, t, now)
-  const need = p.km * fuelPerKm(t)
+  const need = km * fuelPerKm(t)
   if (fuel + 1e-9 < need) return fail('notEnoughFuel')
   t.fuelKm = fuel
   t.fuelUpdatedAt = now
-  t.trip = { path: p.path, km: p.km, departAt: now, arriveAt: now + (p.km / speedKmPerMin(t)) * 60_000, fuel: need }
+  t.trip = { path: [...path], km, departAt: now, arriveAt: now + (km / speedKmPerMin(t)) * 60_000, fuel: need }
   return OK
 }
 
@@ -77,6 +98,7 @@ export function arriveIfDue(s: GameState, t: Train, now: number): boolean {
   deliverAlongTrip(s, t, now)
   if (now < t.trip.arriveAt) return false
   t.at = t.trip.path[t.trip.path.length - 1]
+  t.cameFrom = t.trip.path[t.trip.path.length - 2]
   t.fuelKm = Math.max(0, t.fuelKm - (t.trip.fuel ?? 0))
   t.fuelUpdatedAt = t.trip.arriveAt
   t.trip = null

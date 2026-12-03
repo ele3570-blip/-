@@ -5,8 +5,6 @@ import type { Actions } from './dom'
 export type Modal = 'trains' | 'garage' | 'shop' | 'missions' | 'licenses' | null
 
 export interface UISelection extends Selection {
-  segment?: string
-  pickDestFor?: number
 }
 
 export interface UICtx {

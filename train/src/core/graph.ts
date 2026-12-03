@@ -77,3 +77,14 @@ export function pathInRoute(route: string[], from: StationId, to: StationId): { 
   while (path[0] !== from) path.unshift(prev.get(path[0])!)
   return { path, km: dist.get(to)! }
 }
+
+/** 노선 안에서 st와 구간 하나로 바로 이어진 역들. */
+export function neighborsInRoute(route: string[], st: StationId): StationId[] {
+  const out: StationId[] = []
+  for (const id of route) {
+    const seg = segment(id)
+    if (seg.a === st) out.push(seg.b)
+    else if (seg.b === st) out.push(seg.a)
+  }
+  return out
+}

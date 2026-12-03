@@ -26,6 +26,8 @@ export interface Trip {
 export interface Train {
   id: number; type: TrainType; upgrades: Record<LocoStat, number>
   cars: Car[]; route: string[]; at: StationId; trip: Trip | null; fuelKm: number; fuelUpdatedAt: number
+  /** 마지막으로 들어온 직전 역. 서 있을 때 그 방향을 보게 그린다. 한 번도 달리지 않았으면 없다. */
+  cameFrom?: StationId
 }
 export interface StationState { level: number; facilities: FacilityType[] }
 export interface Stats {

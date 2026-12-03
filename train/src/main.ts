@@ -1,7 +1,7 @@
 import { Application, Container } from 'pixi.js'
 import { deserialize, newGame, serialize } from './core/state'
 import { advance } from './core/advance'
-import { sendTrain } from './core/trains'
+import { neighborsInRoute } from './core/graph'
 import { devTopUp } from './core/economy'
 import { CFG } from './core/config'
 import { createMap } from './render/map'
@@ -52,14 +52,17 @@ const camera = attachCamera(app, world, (x, y) => {
     }
     return
   }
-  // 목적지 찍기 중: 역을 누르면 출발
-  if (sel.pickDestFor !== undefined && picked?.kind === 'station') {
-    const id = sel.pickDestFor
-    ui.act((s, n) => {
-      const r = sendTrain(s, id, picked.id, n)
-      if (r.ok) sel.pickDestFor = undefined
-      return r
-    })
+  // 목적지 찍기 중: 이어진 역을 하나씩 눌러 길을 만든다. 고른 역을 다시 누르면 거기까지로 되돌린다
+  if (sel.pickDestFor !== undefined) {
+    const t = state.trains.find(tr => tr.id === sel.pickDestFor)
+    if (t && picked?.kind === 'station') {
+      const pp = sel.pickPath ?? [t.at]
+      const i = pp.indexOf(picked.id)
+      if (i >= 0) sel.pickPath = pp.slice(0, i + 1)
+      else if (neighborsInRoute(t.route, pp[pp.length - 1]).includes(picked.id)) sel.pickPath = [...pp, picked.id]
+      else ui.toast(T.train.notNextStop)
+      ui.refresh(true)
+    }
     return
   }
   const trainId = trainLayer.pick(state, now, x, y)

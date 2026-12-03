@@ -13,9 +13,13 @@ export function trainScreenPoint(t: Train, now: number): Pt {
   return trainPose(t, now)
 }
 
-/** 화면 위치와 진행 방향. 서 있는 기차는 방향 0(오른쪽). */
+/** 화면 위치와 진행 방향. 한 번도 달리지 않은 기차는 방향 0(오른쪽). */
 export function trainPose(t: Train, now: number): Pt & { angle: number } {
-  if (!t.trip) return { ...stationXY(t.at), angle: 0 }
+  if (!t.trip) {
+    // 서 있는 기차는 마지막으로 들어온 방향을 본다
+    const seg = t.cameFrom ? segmentBetween(t.cameFrom, t.at) : undefined
+    return { ...stationXY(t.at), angle: seg ? angleAlong(segmentPoints(seg.id, t.cameFrom), 1) : 0 }
+  }
   const { path, departAt, arriveAt, km } = t.trip
   let left = Math.min(1, Math.max(0, (now - departAt) / (arriveAt - departAt || 1))) * km
   for (let i = 0; i < path.length - 1; i++) {

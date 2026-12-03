@@ -6,10 +6,15 @@ import countries from 'world-atlas/countries-50m.json'
 import { SEGMENTS, STATIONS, type StationId } from '../core/data'
 import { MAP_HEIGHT, MAP_WIDTH, project } from '../core/geo'
 import { jobsAt } from '../core/jobs'
+import { neighborsInRoute, segmentBetween } from '../core/graph'
 import type { GameState } from '../core/types'
 import { chooseBends, distToPolyline, segmentPoints, stationXY, type Pt } from './lines'
 
-export type Selection = { station?: StationId; segment?: string; train?: number; editRouteOf?: number; draftRoute?: string[] }
+export type Selection = {
+  station?: StationId; segment?: string; train?: number; editRouteOf?: number; draftRoute?: string[]
+  /** 목적지 찍기 중 고른 역 순서(맨 앞은 기차가 선 역) */
+  pickPath?: StationId[]; pickDestFor?: number
+}
 export type Pick = { kind: 'station'; id: StationId } | { kind: 'segment'; id: string } | null
 
 const COLORS = {
@@ -155,6 +160,15 @@ export function createMap(world: Container) {
     const editing = sel.editRouteOf !== undefined
     const selectedTrain = s.trains.find(t => t.id === (sel.editRouteOf ?? sel.train))
     const highlight = new Set(editing ? sel.draftRoute ?? [] : selectedTrain?.route ?? [])
+    // 목적지 찍기: 고른 길은 초록으로, 다음에 고를 수 있는 역은 고리로 보여 준다
+    const pathSegs = new Set<string>()
+    let nextStops = new Set<StationId>()
+    const pickTrain = s.trains.find(t => t.id === sel.pickDestFor)
+    if (pickTrain && sel.pickPath?.length) {
+      const pp = sel.pickPath
+      for (let i = 1; i < pp.length; i++) { const sg = segmentBetween(pp[i - 1], pp[i]); if (sg) pathSegs.add(sg.id) }
+      nextStops = new Set(neighborsInRoute(pickTrain.route, pp[pp.length - 1]).filter(st => !pp.includes(st)))
+    }
     // 어느 기차의 노선에도 들어 있지 않은 구간은 희미하게 그린다
     const used = new Set(s.trains.flatMap(t => t.route))
     tracks.clear()
@@ -162,8 +176,8 @@ export function createMap(world: Container) {
       const pts = segmentPoints(seg.id)
       const n = s.tracks[seg.id] ?? 1
       const width = (1 + n) * k
-      const color = sel.segment === seg.id ? COLORS.select : highlight.has(seg.id) ? (editing ? COLORS.draft : COLORS.route) : seg.sea ? COLORS.trackSea : COLORS.track
-      const w = highlight.has(seg.id) || sel.segment === seg.id ? width + 2 * k : width
+      const color = pathSegs.has(seg.id) ? COLORS.draft : sel.segment === seg.id ? COLORS.select : highlight.has(seg.id) ? (editing ? COLORS.draft : COLORS.route) : seg.sea ? COLORS.trackSea : COLORS.track
+      const w = pathSegs.has(seg.id) ? width + 4 * k : highlight.has(seg.id) || sel.segment === seg.id ? width + 2 * k : width
       const picked = sel.segment === seg.id
       const alpha = picked || highlight.has(seg.id) || used.has(seg.id) ? 1 : 0.12
       // 누른 구간은 역을 골랐을 때처럼 둘레를 넓게 칠해 보여 준다
@@ -177,6 +191,7 @@ export function createMap(world: Container) {
       const { x, y } = stationXY(st.id)
       const owned = st.id in s.stations
       const r = (owned ? 8 : 6) * k
+      if (nextStops.has(st.id)) stations.circle(x, y, r + 5 * k).stroke({ width: 3 * k, color: COLORS.draft })
       if (sel.station === st.id) stations.circle(x, y, r + 4 * k).fill({ color: COLORS.select, alpha: 0.35 })
       stations.circle(x, y, r).fill(owned ? COLORS.owned : COLORS.unowned).stroke({ width: 2 * k, color: COLORS.owned })
       const label = labelById.get(st.id)!

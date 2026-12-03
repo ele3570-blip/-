@@ -37,7 +37,13 @@ await click(await at('segmentScreen', 'seoul-daejeon'))
 await click(await at('segmentScreen', 'daejeon-daegu'))
 await page.click('text=노선 저장')
 await page.click('text=목적지 찍기')
+// 가까운 역부터 차례로: 대구를 바로 누르면 안 되고, 대전 다음 대구
 await click(await at('stationScreen', 'daegu'))
+if ((await page.innerHTML('#panel')).includes('<b>서울 → 대구</b>')) fail('skipped a stop')
+await click(await at('stationScreen', 'daejeon'))
+await click(await at('stationScreen', 'daegu'))
+if (!(await page.innerHTML('#panel')).includes('<b>서울 → 대전 → 대구</b>')) fail('path: ' + (await page.textContent('#panel')))
+await page.click('button:text-is("출발")')
 if (!(await page.textContent('#panel'))?.includes('남은 시간')) fail('train not moving: ' + (await page.textContent('#panel')))
 
 await page.waitForTimeout(5500) // 자동 저장

@@ -81,6 +81,7 @@ function dropRemoved(x: unknown): void {
   if (Array.isArray(x.trains)) for (const t of x.trains) {
     if (!isObj(t)) continue
     if (Array.isArray(t.route) && t.route.some(id => !segmentIds.has(id as string))) t.route = []
+    if (gone(t.cameFrom)) delete t.cameFrom
     const trip = t.trip
     if (gone(t.at) || (isObj(trip) && Array.isArray(trip.path) && trip.path.some(gone))) {
       t.at = gone(t.at) ? CFG.start.trainAt : t.at
