@@ -92,6 +92,7 @@ function fitStations(ss, pad = 80) {
   cam.z = Math.max(0.6, Math.min(40, Math.min((W - pad * 2) / Math.max(5, x1 - x0), (H - pad * 2 - 80) / Math.max(5, y1 - y0))));
 }
 const land = S.D.land.map(ring => ring.map(([lon, lat]) => S.toKm(lon, lat)));
+const cnRest = (S.D.cnRest || []).map(ring => ring.map(([lon, lat]) => S.toKm(lon, lat))); // 게임 지역이 아닌 중국 땅(열 수 없는 땅처럼 회색 빗금)
 const foreign = (S.D.foreign || []).map(c => ({ name: c.name, label: S.toKm(...c.label), rings: c.rings.map(ring => ring.map(([lon, lat]) => S.toKm(lon, lat))) }));
 // 선로 종류 색: 고속선 파랑, 전철 일반선 초록, 비전철 일반선 갈색 점선
 const TRACK = {
@@ -261,6 +262,12 @@ function draw() {
     ring.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)));
     ctx.closePath(); ctx.fill(); ctx.stroke();
   }
+  // 지역 밖 중국 땅(네이멍구·신장·티베트 등): 중국 땅이니 못 여는 지역과 같은 회색 빗금, 경계는 흰 선
+  ctx.fillStyle = hatch;
+  for (const ring of cnRest) { ctx.beginPath(); ring.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))); ctx.closePath(); ctx.fill(); }
+  ctx.beginPath();
+  for (const ring of cnRest) { ring.forEach(([x, y], k) => k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))); ctx.closePath(); }
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
   // 지역: 열린 곳은 색, 닫힌 곳은 회색 빗금. 경계는 흰 선
   const selRegion = selected?.type === 'region' ? selected.id : null;
   for (const r of regionShapes) {
@@ -1737,7 +1744,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.93'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.94'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });

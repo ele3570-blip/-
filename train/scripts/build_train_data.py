@@ -497,6 +497,7 @@ def main():
                + [{'id': JP.TUNNEL_REGION[0], 'name': JP.TUNNEL_REGION[1], 'jp': 1, 'tunnel': 1}] + [{'id': r, 'name': n, 'jp': 1} for r, n, _ in JP.JP_REGIONS]
                + [{'id': r, 'name': n, 'cn': 1} for r, n, _ in CN.CN_REGIONS])
     # 지도에 칠할 지역 모양: 시군구 경계를 지역별로 합침(shapely 필요. 없으면 생략)
+    data_extra = {}
     try:
         from shapely.geometry import shape, mapping
         from shapely.ops import unary_union
@@ -510,6 +511,11 @@ def main():
             parts.setdefault(jreg[f['properties']['shapeName']], []).append(shape(f['geometry']).buffer(0))
         for f in cadm:
             if f['properties']['shapeName'] in creg: parts.setdefault(creg[f['properties']['shapeName']], []).append(shape(f['geometry']).buffer(0))
+        # 게임 지역이 아닌 중국 땅(네이멍구·신장·티베트·하이난): 열 수 없는 중국 땅으로 그리게 한 덩어리로
+        rest = unary_union([shape(f['geometry']).buffer(0) for f in cadm if f['properties']['shapeName'] not in creg]).buffer(0.002).buffer(-0.002).simplify(0.004)
+        rest = [q for q in (list(rest.geoms) if rest.geom_type == 'MultiPolygon' else [rest]) if q.area > 0.0005]
+        data_extra['cnRest'] = [[[round(x, 3), round(y, 3)] for x, y in q.exterior.coords] for q in rest]
+        print(f"  지역 밖 중국 땅: {', '.join(sorted(f['properties']['shapeName'] for f in cadm if f['properties']['shapeName'] not in creg))}", file=sys.stderr)
         for r in regions:
             if not parts.get(r['id']):  # 해저터널: 지도에 칠할 땅 없음
                 r['shape'] = []; r['label'] = LABEL_FIX.get(r['id'], [129.55, 34.05]); continue
@@ -534,7 +540,7 @@ def main():
     foreign = json.load(open(os.path.join(RAW, 'neighbors.json'), encoding='utf-8'))['countries']
     for c in foreign:  # 이름 자리: 러시아는 극동(한국 가까이)에 보이게
         c['label'] = {'RUS': [134.0, 47.5], 'MNG': [107.0, 46.0]}.get(c['id'], c['label'])
-    data = {'stations': stations, 'lines': lines_out, 'regions': regions, 'land': land, 'marks': marks, 'foreign': foreign,
+    data = {'stations': stations, 'lines': lines_out, 'regions': regions, 'land': land, 'marks': marks, 'foreign': foreign, **data_extra,
             'source': '한국철도공사 역별 승하차 현황(2025), KTX 역별 승하차(2023), 선로 © OpenStreetMap 기여자(ODbL), 북한 도 경계 geoBoundaries(WFP·OCHA ROAP, CC BY 3.0 IGO), 북한 승차는 인구로 추정, 일본 역별 승하차 국토교통성 국토수치정보(S12-24)·노선 N02-24, 일본 도 경계 geoBoundaries(OSM, ODbL), 중국 성 경계·이웃 나라 Natural Earth(Public Domain), 중국 승차는 도시 인구로 추정·노선은 직선'}
     import slim_data; slim_data.slim(data, log=lambda m: print(m, file=sys.stderr))  # 간이역·가까운 역 정리(v0.78)
     with open(OUT, 'w', encoding='utf-8') as f:
