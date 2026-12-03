@@ -12,6 +12,14 @@ d = json.loads(txt[txt.index('{'):txt.rindex('}') + 1])
 st = d['stations']
 REMOVE_LINES = {'gyooe'}  # 시험판에서 지운 선로(교외선)
 d['lines'] = [l for l in d['lines'] if l['id'] not in REMOVE_LINES]
+TRIM_END = {'seohae': '서화성'}  # 선로 끝 간이역 빼기(서해선은 화성시청에서 끝)
+for l in d['lines']:
+    n = TRIM_END.get(l['id'])
+    if n and st[l['stations'][-1]]['name'] == n: l['stations'].pop(); l['km'].pop()
+    elif n and st[l['stations'][0]]['name'] == n: l['stations'].pop(0); l['km'].pop(0)
+RAISE_ON = {'보성': 200}  # 남길 갈림역은 소형역(승차 200명)으로
+for x in st:
+    if x['name'] in RAISE_ON and not x.get('gone'): x['on'] = max(x['on'], RAISE_ON[x['name']]); x['off'] = max(x['off'], RAISE_ON[x['name']])
 deg = {}
 for l in d['lines']:
     for i, s in enumerate(l['stations']):
@@ -68,7 +76,7 @@ for g in {id(g): g for g in groups.values()}.values():
     for x in g:
         if x != k: into[x] = k
 # 손으로 고른 묶음(첫 역 이름으로 남음)
-MANUAL = [['동해', '묵호', '삼척']]
+MANUAL = [['동해', '묵호', '삼척'], ['목포', '임성리'], ['태백', '동백산'], ['문경', '점촌']]
 byn = {st[i]['name']: i for i in used}
 for names in MANUAL:
     k = root(byn[names[0]])
