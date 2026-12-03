@@ -594,7 +594,8 @@ let edgeLoad = new Map();       // 엣지 → 시간당 열차 수(양방향)
 let edgeLoadFactor = new Map(); // 엣지 → 느려지는 배율(≥1)
 let servedBy = new Map();       // 역 → [노선]
 let destTable = new Map();      // 출발역 → { list:[역], cum:[], total, served } (served = 이어진 목적지 비율 × 서비스 질)
-let commuteTable = new Map();   // 출발역 → { list, cum, total(하루 통근 승객), map: d → { w, opts } }
+let commuteTable = new Map();
+let commuteSt = new Map(); // 역 → 오늘 생긴 통근 승객(출발)   // 출발역 → { list, cum, total(하루 통근 승객), map: d → { w, opts } }
 const commuteSum = CFG.commute.hourly.reduce((a, b) => a + b, 0) * (CFG.demandHours || 24) / CFG.commute.hourly.length; // 통근도 밤에 낮만큼
 const spawnAccC = new Map();
 const baseWeight = new Map();   // 출발역 → { d → 끌림 } (열린 역 전부)
@@ -747,6 +748,33 @@ function rebuildNetwork() {
 }
 // 출발역에서 목적지까지 방법: [{ r, x?, r2? }] (x = 갈아타는 역)
 // 광역열차 노선의 하루 통근 수요(게임 승객): 지금 배차 기준과, 배차 hw분이면 얼마인지
+// 역의 통근 수요: 지금 광역열차로 생기는 하루 통근 승객(출발)과 많이 가는 곳
+function stationCommute(s, n = 3) {
+  const T = commuteTable.get(s.id);
+  if (!T || !T.total) return null;
+  const dests = [...T.map].map(([d, e]) => ({ id: d, n: e.w * G.rep })).sort((a, b) => b.n - a.n).slice(0, n);
+  return { day: T.total * G.rep, today: commuteSt.get(s.id) || 0, dests };
+}
+// 주변 역(4~70km, 한국 일반선)을 모두 광역열차로 잇고 hw분마다 다닐 때의 하루 통근 수요(출발)
+function commutePotential(s, hw = 10) {
+  const C = CFG.commute, kr = l => (l.country || 'kr') === 'kr' && l.kind !== 'hs';
+  if (!adj[s.id].some(e => kr(e.line))) return 0;
+  const fl = x => Math.max(x.on * devMul(x), /구$/.test(x.si) ? C.cityFloor : C.townFloor);
+  const q = 0.1 + 0.9 * Math.exp(-hw / C.freqMin), d = new Map([[s.id, 0]]), Q = [[0, s.id]];
+  let sum = 0;
+  while (Q.length) {
+    let bi = 0; for (let i = 1; i < Q.length; i++) if (Q[i][0] < Q[bi][0]) bi = i;
+    const [k, u] = Q.splice(bi, 1)[0];
+    if (k > d.get(u)) continue;
+    if (u !== s.id && k >= C.minKm) sum += C.k * Math.sqrt(fl(s) * fl(stations[u])) * Math.exp(-k / C.decayKm);
+    for (const e of adj[u]) {
+      if (!kr(e.line)) continue;
+      const v = e.a === u ? e.b : e.a, nk = k + e.km;
+      if (nk <= C.maxKm && nk < (d.get(v) ?? Infinity)) { d.set(v, nk); Q.push([nk, v]); }
+    }
+  }
+  return sum * q * G.rep;
+}
 function commuteDemand(r, hw) {
   if (!CFG.kinds[r.kind].commute || !r.commuteQ) return 0;
   const q = hw == null ? r.commuteQ : 0.1 + 0.9 * Math.exp(-hw / CFG.commute.freqMin);
@@ -797,6 +825,7 @@ function spawn(dt) {
       G.today.spawned++; G.today.commuteSpawned++;
       const opts = T.map.get(dest).opts, run = bookRun(oid, dest, opts, G.t + 5, CFG.tt.maxWaitCommute);
       if (!run) { G.today.noRun++; continue; }
+      commuteSt.set(oid, (commuteSt.get(oid) || 0) + 1);
       pend(oid, { dest, opts, run, start: G.t, patience: Math.min(40, patience()), commute: true });
     }
     spawnAccC.set(oid, a);
@@ -1043,7 +1072,7 @@ function startNextDay() {
   G.waiting = new Map(); spawnAcc.clear();
   G.pend = [];
   for (const t of G.trains) t.pax = [];
-  for (const r of G.routes) { r.yest = r.st; r.st = null; r.yestB = r.stB; r.stB = null; r.yestN = routeTrains(r).length; r.yestRev = r.revToday || 0; r.yestCost = r.costToday || 0; r.yestCommute = r.commuteToday || 0; r.paxToday = 0; r.commuteToday = 0; r.revToday = 0; r.costToday = 0; r.leftToday = 0; r.cancelToday = 0; r.lastDep = {};  updateRec(r); }
+  for (const r of G.routes) { r.yest = r.st; r.st = null; r.yestB = r.stB; r.stB = null; r.yestN = routeTrains(r).length; r.yestRev = r.revToday || 0; r.yestCost = r.costToday || 0; commuteSt = new Map(); r.yestCommute = r.commuteToday || 0; r.paxToday = 0; r.commuteToday = 0; r.revToday = 0; r.costToday = 0; r.leftToday = 0; r.cancelToday = 0; r.lastDep = {};  updateRec(r); }
   layoutAll();
 }
 // 모든 노선 열차를 시간표 첫 편에 맞춰 종착역에 배치
@@ -1539,7 +1568,7 @@ function setupNewGame() {
   rebuildNetwork();
 }
 
-root.SIM = { commuteDemand, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
+root.SIM = { commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
   sectionPrice, buySection, missingSections, buySections, ownedKm, regionName, toKm, distKm, isOpen, lineElec, lineDbl, lineVmax, edgeOpen, edgeCap,
   kindOf, tierOf, needsElec, edgeAllowed, findPath, buildLegs, addRoute, routeTitle, routeKm, routeHasNonElec, routeOpen, routeTrains,
   legMinutes, edgeSpeed, cycleMinutes, headway, rideMinutes, rideKm, rebuildNetwork, planFrom, hourShare, peakAt, tick, satPct, closeDay, startNextDay,
