@@ -1,10 +1,12 @@
 import { CFG } from './config'
-import { SEGMENTS, station, type StationId } from './data'
+import { SEGMENTS, segmentKm, station, type StationId } from './data'
 import { distanceKm } from './geo'
 import { nextRandom } from './rng'
-import { findTrain } from './trains'
-import { pathInRoute } from './graph'
-import { fail, OK, type GameState, type Job, type Result } from './types'
+import { pathInRoute, segmentBetween } from './graph'
+import { fail, OK, type GameState, type Job, type Result, type Train } from './types'
+
+// trains.ts가 이 파일을 쓰므로, 여기서는 trains.ts를 가져오지 않는다
+const findTrain = (s: GameState, id: number) => s.trains.find(t => t.id === id)
 
 export function storageCapacity(s: GameState, st: StationId): number {
   const own = s.stations[st]
@@ -103,21 +105,47 @@ export function unloadJob(s: GameState, trainId: number, jobId: number, now: num
   if (!job || !('train' in job.at) || job.at.train !== trainId) return fail('jobNotOnTrain')
   if (!(t.at in s.stations)) return fail('stationNotOwned')
   if (t.at === job.to) {
-    const stats = s.missions.stats
-    if (job.kind === 'crate') {
-      s.inventory.crates[job.crateTier!]++
-    } else {
-      const reward = jobReward(s, job)
-      s.coins += reward
-      stats.coinsEarned += reward
-    }
-    stats.delivered++
-    stats.deliveredTo[job.to] = (stats.deliveredTo[job.to] ?? 0) + 1
-    if (job.transfer) stats.transfersDelivered++
-    s.jobs = s.jobs.filter(j => j !== job)
+    deliver(s, job)
     return OK
   }
   if (jobsAt(s, t.at).length >= storageCapacity(s, t.at)) return fail('storageFull')
   job.at = { station: t.at }
   return OK
+}
+
+/** 일감을 목적지에 배달한다: 보상(코인 또는 상자)을 주고 통계를 올리고 일감을 지운다. */
+function deliver(s: GameState, job: Job): void {
+  const stats = s.missions.stats
+  if (job.kind === 'crate') {
+    s.inventory.crates[job.crateTier!]++
+  } else {
+    const reward = jobReward(s, job)
+    s.coins += reward
+    stats.coinsEarned += reward
+  }
+  stats.delivered++
+  stats.deliveredTo[job.to] = (stats.deliveredTo[job.to] ?? 0) + 1
+  if (job.transfer) stats.transfersDelivered++
+  s.jobs = s.jobs.filter(j => j !== job)
+}
+
+/**
+ * 달리는 기차가 now까지 지나간 역(도착역 포함)이 실은 일감의 목적지면 바로 배달한다.
+ * 역을 지나는 시각은 출발부터 그 역까지의 거리 비율로 정한다.
+ */
+export function deliverAlongTrip(s: GameState, t: Train, now: number): void {
+  const trip = t.trip
+  if (!trip) return
+  const onboard = s.jobs.filter(j => 'train' in j.at && j.at.train === t.id)
+  if (!onboard.length) return
+  const reached = new Set<StationId>()
+  let km = 0
+  for (let i = 1; i < trip.path.length; i++) {
+    km += segmentKm(segmentBetween(trip.path[i - 1], trip.path[i])!)
+    const passAt = trip.departAt + (trip.km ? km / trip.km : 1) * (trip.arriveAt - trip.departAt)
+    if (passAt > now && i < trip.path.length - 1) break
+    if (i === trip.path.length - 1 && now < trip.arriveAt) break
+    reached.add(trip.path[i])
+  }
+  for (const job of onboard) if (reached.has(job.to) && job.to in s.stations) deliver(s, job)
 }

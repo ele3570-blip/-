@@ -7,6 +7,8 @@ import { createTrainLayer } from './render/trains'
 import { attachCamera } from './render/camera'
 import { segmentPoints, pointAlong, stationXY } from './render/lines'
 import { mountUI } from './ui/index'
+import { T } from './ui/text'
+import { num } from './ui/dom'
 import type { UISelection } from './ui/context'
 import type { StationId } from './core/data'
 
@@ -65,9 +67,19 @@ const camera = attachCamera(app, world, (x, y) => {
   ui.refresh(true)
 })
 
+let seenDelivered = state.missions.stats.delivered
 app.ticker.add(() => {
   const now = Date.now()
+  const coinsBefore = state.coins
   advance(state, now)
+  // 달리는 중 역을 지나거나 도착하며 배달하면 알려 준다
+  const delivered = state.missions.stats.delivered
+  if (delivered > seenDelivered) {
+    const gain = state.coins - coinsBefore
+    ui.toast(gain > 0 ? `${T.delivered} +${num(gain)}` : T.delivered)
+    ui.refresh(true)
+  }
+  seenDelivered = delivered
   map.update(state, sel)
   trainLayer.draw(state, now, sel.editRouteOf ?? sel.train)
 })

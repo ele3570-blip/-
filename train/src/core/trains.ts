@@ -1,4 +1,5 @@
 import { CFG } from './config'
+import { deliverAlongTrip } from './jobs'
 import { pathInRoute, segmentBetween, validateRoute } from './graph'
 import { segmentKm, station, type StationId } from './data'
 import { fail, OK, type CarKind, type GameState, type Result, type Train, type TrainType } from './types'
@@ -70,9 +71,11 @@ export function sendTrain(s: GameState, trainId: number, to: StationId, now: num
   return OK
 }
 
+/** 지나간 역의 일감을 배달하고, 도착 시각이 되었으면 도착시킨다. */
 export function arriveIfDue(s: GameState, t: Train, now: number): boolean {
-  void s
-  if (!t.trip || now < t.trip.arriveAt) return false
+  if (!t.trip) return false
+  deliverAlongTrip(s, t, now)
+  if (now < t.trip.arriveAt) return false
   t.at = t.trip.path[t.trip.path.length - 1]
   t.fuelKm = Math.max(0, t.fuelKm - (t.trip.fuel ?? 0))
   t.fuelUpdatedAt = t.trip.arriveAt
