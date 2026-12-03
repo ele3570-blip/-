@@ -1,0 +1,46 @@
+import type { RegionId, StationId } from './data'
+export type { RegionId, StationId }
+
+export type TrainType = 'steam' | 'diesel' | 'electric' | 'highspeed' | 'maglev'
+export const TRAIN_TYPES: TrainType[] = ['steam', 'diesel', 'electric', 'highspeed', 'maglev']
+export type CarKind = 'passenger' | 'cargo' | 'fuel'
+export type JobKind = 'passenger' | 'cargo' | 'crate'
+export type CrateTier = 'common' | 'rare' | 'special'
+export const CRATE_TIERS: CrateTier[] = ['common', 'rare', 'special']
+export type FacilityType = 'restaurant' | 'store' | 'hotel' | 'warehouse' | 'garage' | 'souvenir'
+export const FACILITY_TYPES: FacilityType[] = ['restaurant', 'store', 'hotel', 'warehouse', 'garage', 'souvenir']
+export type LocoStat = 'speed' | 'pull' | 'eff'
+
+export interface Car { kind: CarKind; fuelType?: TrainType }
+export interface Job {
+  id: number; kind: JobKind; from: StationId; to: StationId; baseReward: number
+  crateTier?: CrateTier; carriers: number[]; at: { station: StationId } | { train: number }
+}
+export interface Trip { path: StationId[]; departAt: number; arriveAt: number; km: number }
+export interface Train {
+  id: number; type: TrainType; upgrades: Record<LocoStat, number>
+  cars: Car[]; route: string[]; at: StationId; trip: Trip | null; fuelKm: number; fuelUpdatedAt: number
+}
+export interface StationState { level: number; facilities: FacilityType[] }
+export interface Stats {
+  delivered: number; coinsEarned: number; cratesOpened: number; transfersDelivered: number
+  deliveredTo: Record<StationId, number>; locomotivesBuilt: number
+}
+export interface DailyMission {
+  id: string; kind: 'deliver' | 'deliverTo' | 'earn' | 'openCrate'; target: number
+  station?: StationId; startValue: number; reward: { tickets?: number; crate?: CrateTier }; claimed: boolean
+}
+export interface Inventory {
+  locomotives: TrainType[]; fuelCars: TrainType[]; passengerCars: number; cargoCars: number
+  parts: Record<TrainType, number>; crates: Record<CrateTier, number>
+}
+export interface GameState {
+  version: 1; seed: number; rngState: number; lastTick: number; nextJobId: number; nextTrainId: number
+  coins: number; tickets: number; regions: RegionId[]; stations: Record<StationId, StationState>
+  tracks: Record<string, number>; trains: Train[]; jobs: Job[]; inventory: Inventory
+  nextSpawnAt: Record<StationId, number>
+  missions: { day: string; daily: DailyMission[]; achievements: string[]; stats: Stats }
+}
+export type Result = { ok: true } | { ok: false; reason: string }
+export const OK: Result = { ok: true }
+export const fail = (reason: string): Result => ({ ok: false, reason })
