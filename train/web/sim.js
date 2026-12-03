@@ -1550,7 +1550,21 @@ function deserialize(s) {
   G.mon = o.mon || newMonth();
   // 지운 선로의 역(gone)·선로: 가진 역은 역값을 돌려주고 지움, 없는 선로 id는 버림(v0.75: 광주선)
   for (const id of [...G.ownedSt]) if (stations[id]?.gone) { G.ownedSt.delete(id); G.money += stationPrice({ ...stations[id], ...(stations[id].was || {}) }); }
-  G.ownedSecs = new Set([...G.ownedSecs].filter(id => id.includes('@') || secById.has(id)));
+  // 없어진 선로 구간: 같은 두 역을 잇는 선로가 다른 노선에 있으면 그쪽으로 옮기고(v0.76: 경북선 김천–점촌 → 중부내륙선), 아니면 값을 돌려줌
+  { const byEnds = new Map(sections.map(sc => [`${sc.edges[0].a}|${sc.edges[0].b}`, sc]));
+    G.ownedSecs = new Set([...G.ownedSecs].flatMap(id => {
+      if (id.includes('@') || secById.has(id)) return [id];
+      const [lid, a, b] = id.split('|'), sc = byEnds.get(`${a}|${b}`) || byEnds.get(`${b}|${a}`);
+      if (sc) return [sc.id];
+      // 같은 노선에 두 역이 아직 있으면(사이에 역이 끼거나 길이 바뀜) 그 사이 선로를 모두 줌(v0.76: 중부내륙선 문경–상주 → 문경–점촌–함창–상주)
+      const L = lines.find(l => l.id === lid), stops = L ? [L.edges[0].a, ...L.edges.map(e => e.b)] : [];
+      const i = stops.indexOf(+a), j = stops.indexOf(+b);
+      if (i >= 0 && j >= 0) return L.sections.slice(Math.min(i, j), Math.max(i, j)).map(sc => sc.id);
+      const A = stations[a], B = stations[b];
+      if (A && B) { const line = lines.find(l => l.id === lid) || { id: lid, kind: 'conv', elec: true, dbl: true };
+        G.money += sectionPrice({ line, km: distKm(A, B) * 1.15, region: (A.was?.region || A.region) || (B.was?.region || B.region) }); }
+      return [];
+    })); }
   // 합친 선로(v0.74: 동해선(부산~포항)+동해선(포항~삼척) → 동해선): 산 선로·개량을 새 선로 id로(개량은 둘 중 높은 쪽)
   { const MERGED = { donghae_s: 'donghae', donghae_n: 'donghae' }, fix = id => id.replace(/^([a-z_]+)(?=[|@])/, m => MERGED[m] || m);
     G.ownedSecs = new Set([...G.ownedSecs].map(fix));
