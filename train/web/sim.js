@@ -76,6 +76,9 @@ const CFG = {
   avgSpeedFactor: { conv: 0.72, hs: 0.8 }, // 최고속도 대비 평균 속도
   // 선로 용량: 한 시간에 지나갈 수 있는 열차 수(양방향 합). 넘치면 그만큼 느려짐
   capSingle: 4, capDouble: 16, capHs: 24,
+  // 선로마다 지나갈 수 있는 노선 수(슬롯): 단선 2·복선 4·고속선 4 + 산 슬롯. 슬롯은 계속 살 수 있고 하나 살 때마다 1.5배씩 비싸짐
+  //  슬롯 값 = 그 선로에서 내가 산 구간의 기본값(개량 빼고, 지역 단가 포함) × 0.5 × 1.5^(산 개수), 최소 100만원
+  slots: { single: 2, double: 4, hs: 4, mul: 0.5, grow: 1.5, min: 1_000_000 },
   // 선로 개량 비용(km당)
   // 선로는 모두 구형으로 시작: 일반선은 비전철·단선·최고 100km/h, 고속선은 250km/h. 돈을 벌어 전철화·복선화·고속화(real = 실제 선로 사양)
   track: { convVmax: 100, hsVmax: 250 },
@@ -275,6 +278,7 @@ const freshState = () => ({
   unlocked: new Set([CFG.startRegion]),
   ownedSecs: new Set(), ownedSt: new Set(), // 산 선로 구간, 산 역
   lineUp: {},            // lineId → { elec, dbl, speed(+km/h) }
+  lineSlots: {},         // lineId → 산 노선 슬롯 수
   routes: [], trains: [], depot: [], nextRouteNo: 1, nextTrainId: 1,
   waiting: new Map(),    // stationId → [passenger] (역에 와서 기다리는 승객)
   pend: [],              // 예매하고 아직 역에 안 온 승객
@@ -391,13 +395,35 @@ function buildLegs(kind, stops) {
 function addRoute(kind, stops, name) {
   if (stops.some(id => !stOwned(id))) return null;
   const legs = buildLegs(kind, stops);
-  if (!legs) return null;
+  if (!legs || slotErr(legs)) return null;
   const used = new Set(G.routes.map(r => r.color));
   const color = PALETTE.find(c => !used.has(c)) || PALETTE[G.routes.length % PALETTE.length];
   const r = { no: G.nextRouteNo++, kind, color, stops, legs, name: name || '' };
   G.routes.push(r);
   rebuildNetwork();
   return r;
+}
+// ── 노선 슬롯: 선로마다 지나갈 수 있는 노선 수 ──
+const lineRoutes = (l, except) => G.routes.filter(r => r !== except && r.legs.some(g => g.edges.some(e => e.line === l)));
+function slotBase(l) { const C = CFG.slots; return l.kind === 'hs' ? C.hs : lineDbl(l) ? C.double : C.single; }
+const slotMax = l => slotBase(l) + (G.lineSlots[l.id] || 0);
+function slotCost(l) {
+  const C = CFG.slots, base = l.sections.filter(secOwned).reduce((a, sc) => a + sc.km * CFG.secPerKm[l.kind] * infMul(sc.region), 0);
+  return Math.max(C.min, r100k(base * C.mul * Math.pow(C.grow, G.lineSlots[l.id] || 0)));
+}
+function buySlot(l) {
+  if (!ownedKm(l)) return { err: '산 구간이 없습니다' };
+  const c = slotCost(l);
+  if (G.money < c) return { err: '돈이 부족합니다' };
+  G.money -= c; G.today.bought += c;
+  G.lineSlots[l.id] = (G.lineSlots[l.id] || 0) + 1;
+  return {};
+}
+// 이 정차역들로 노선을 만들(바꿀) 때 슬롯이 모자란 선로가 있으면 이유
+function slotErr(legs, except) {
+  const ls = new Set(); for (const g of legs) for (const e of g.edges) ls.add(e.line);
+  for (const l of ls) { const n = lineRoutes(l, except).length; if (n >= slotMax(l)) return `${l.name}의 노선 자리가 가득 찼습니다(${n}/${slotMax(l)}). 🔧 선로 탭에서 노선 자리를 늘리세요`; }
+  return null;
 }
 function routeTitle(r) { return r.name || `${stations[r.stops[0]].name}–${stations[r.stops[r.stops.length - 1]].name}`; }
 function routeKm(r) { return r.legs.reduce((a, l) => a + l.km, 0); }
@@ -1267,6 +1293,7 @@ function setRouteStops(r, stops) {
   if (stops.some(id => !stOwned(id))) return { err: '사지 않은 역이 있습니다' };
   const legs = buildLegs(r.kind, stops);
   if (!legs) return { err: '이을 수 없는 역이 있습니다' };
+  { const e = slotErr(legs, r); if (e) return { err: e }; }
   r.stops = stops; r.legs = legs; r.recHist = []; r.recShown = null; // 정차역이 바뀌면 추천은 처음부터
   for (const t of routeTrains(r)) { t.i = Math.min(t.i, stops.length - 1); t.dir = t.i === stops.length - 1 ? -1 : t.dir; t.legT = 0; t.legDur = null; t.pax = []; }
   rebuildNetwork();
@@ -1487,7 +1514,7 @@ function upgradeLine(l, what) {
 const SAVE_KEY = 'korea-rail-save-v3'; // v3: 동대구역 + 무궁화 1대로 시작
 function serialize() {
   return JSON.stringify({
-    kindsVer: 2, money: G.money, totalRev: G.totalRev, shownLevel: G.shownLevel, debt: G.debt, negDays: G.negDays, over: G.over, day: G.day, rep: G.rep, unlocked: [...G.unlocked], lineUp: G.lineUp, ownedSecs: [...G.ownedSecs], ownedSt: [...G.ownedSt],
+    kindsVer: 2, money: G.money, totalRev: G.totalRev, shownLevel: G.shownLevel, debt: G.debt, negDays: G.negDays, over: G.over, day: G.day, rep: G.rep, unlocked: [...G.unlocked], lineUp: G.lineUp, lineSlots: G.lineSlots, ownedSecs: [...G.ownedSecs], ownedSt: [...G.ownedSt],
     nextRouteNo: G.nextRouteNo, nextTrainId: G.nextTrainId, history: G.history, tunnel: G.tunnel, licenses: [...G.licenses], stDev: G.stDev, trackVer: 2,
     mon: G.mon,
     routes: G.routes.map(r => ({ no: r.no, kind: r.kind, color: r.color, stops: r.stops, name: r.name, mon: r.mon, tt: r.tt, yest: r.yest, yestB: r.yestB, yestN: r.yestN, yestRev: r.yestRev, yestCost: r.yestCost, recHist: r.recHist, recShown: r.recShown })), // 어제 기록·추천 열차 수
@@ -1517,7 +1544,7 @@ function deserialize(s) {
     o.trains.forEach(fix); o.depot.forEach(fix); for (const r of o.routes) if (gone[r.kind]) r.kind = gone[r.kind]; }
   // 누적 수입이 없는 예전 저장: 남아 있는 결산 기록으로 어림
   const estRev = (o.history || []).reduce((a, h) => a + (h.revenue || 0), 0) + (o.mon?.revenue || 0);
-  Object.assign(G, { money: o.money, totalRev: o.totalRev ?? estRev, shownLevel: Math.min(o.shownLevel ?? 99, levelOf(o.totalRev ?? estRev)) /* 레벨 기준이 바뀌어 내려갔으면 지금 레벨로 */, debt: o.debt || 0, negDays: o.negDays || 0, over: !!o.over, day: o.day, rep: o.rep, unlocked: new Set(o.unlocked), lineUp: o.lineUp || {},
+  Object.assign(G, { money: o.money, totalRev: o.totalRev ?? estRev, shownLevel: Math.min(o.shownLevel ?? 99, levelOf(o.totalRev ?? estRev)) /* 레벨 기준이 바뀌어 내려갔으면 지금 레벨로 */, debt: o.debt || 0, negDays: o.negDays || 0, over: !!o.over, day: o.day, rep: o.rep, unlocked: new Set(o.unlocked), lineUp: o.lineUp || {}, lineSlots: o.lineSlots || {},
     ownedSecs: new Set(o.ownedSecs || []), ownedSt: new Set(o.ownedSt || []),
     nextRouteNo: o.nextRouteNo, nextTrainId: o.nextTrainId, history: o.history || [], t: CFG.dayStartMin, today: newToday(), waiting: new Map(), tunnel: o.tunnel || null, licenses: new Set(o.licenses || []), stDev: o.stDev || {} });
   G.mon = o.mon || newMonth();
@@ -1541,6 +1568,8 @@ function deserialize(s) {
     for (const t of [...(o.trains || []), ...(o.depot || [])]) { const c = CFG.kinds[t.kind]?.country; if (CFG.license[c]) G.licenses.add(c); } }
   G.routes = [];
   for (const r of o.routes) { const legs = buildLegs(r.kind, r.stops); if (legs) G.routes.push({ ...r, legs }); }
+  // 노선 슬롯이 생기기 전 저장: 이미 있는 노선이 들어가도록 모자란 만큼 슬롯을 줌
+  for (const l of lines) { const n = lineRoutes(l).length; if (n > slotMax(l)) G.lineSlots[l.id] = (G.lineSlots[l.id] || 0) + n - slotMax(l); }
   G.trains = [];
   for (const t of o.trains) {
     const r = G.routes.find(x => x.no === t.route);
@@ -1568,7 +1597,7 @@ function setupNewGame() {
   rebuildNetwork();
 }
 
-root.SIM = { commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
+root.SIM = { lineRoutes, slotBase, slotMax, slotCost, buySlot, slotErr, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
   sectionPrice, buySection, missingSections, buySections, ownedKm, regionName, toKm, distKm, isOpen, lineElec, lineDbl, lineVmax, edgeOpen, edgeCap,
   kindOf, tierOf, needsElec, edgeAllowed, findPath, buildLegs, addRoute, routeTitle, routeKm, routeHasNonElec, routeOpen, routeTrains,
   legMinutes, edgeSpeed, cycleMinutes, headway, rideMinutes, rideKm, rebuildNetwork, planFrom, hourShare, peakAt, tick, satPct, closeDay, startNextDay,

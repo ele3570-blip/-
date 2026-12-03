@@ -689,7 +689,8 @@ function trackHtml(e) {
     <span class="tag ${S.lineElec(l) ? 'ok' : 'warn'}">${S.lineElec(l) ? '전철화' : '비전철'}</span>
     <span class="tag gray">${l.kind === 'hs' ? '고속 복선' : S.lineDbl(l) ? '복선' : '단선'}</span>
     <span class="tag gray">${S.lineVmax(l)}km/h</span></div>${realSpec(l)}
-    <div class="muted">누른 곳: ${esc(A.name)}–${esc(B.name)} ${fmt(e.km)}km${l.kind === 'hs' ? ' · KTX만 다님' : S.lineElec(l) ? '' : ' · 광역열차·KTX·ITX-마음은 못 다님'}</div>`;
+    <div class="muted">누른 곳: ${esc(A.name)}–${esc(B.name)} ${fmt(e.km)}km${l.kind === 'hs' ? ' · KTX만 다님' : S.lineElec(l) ? '' : ' · 광역열차·KTX·ITX-마음은 못 다님'}</div>
+    <div style="margin-top:4px">${slotHtml(l)}</div>`;
   for (const sc of e.secs) {
     const open = G.unlocked.has(sc.region), own = S.secOwned(sc), price = S.sectionPrice(sc);
     const ends = sc.edges.flatMap(x => [x.a, x.b]);
@@ -964,6 +965,12 @@ function renderRegions() {
       ${open ? '<span class="tag ok">개방</span>' : lvLocked(regionLv(rg.id)) ? `<button disabled>${lockTag(regionLv(rg.id))} · ${won(c)}</button>` : `<button data-unlock="${rg.id}" ${!reach || G.money < c ? 'disabled' : ''} title="${reach ? '' : '열린 지역과 선로로 이어져야 합니다'}">${won(c)}</button>`}</div>`;
   }).join('');
 }
+// 노선 자리(슬롯): 지금 지나는 노선 수 / 최대, 그리고 늘리기 버튼(산 구간이 있을 때)
+function slotHtml(l) {
+  const n = S.lineRoutes(l).length, m = S.slotMax(l), c = S.slotCost(l), own = S.ownedKm(l) > 0;
+  return `<span class="tag ${n >= m ? 'warn' : 'gray'}" title="이 선로를 지나는 노선 수 / 최대">노선 ${n}/${m}</span>` +
+    (own ? ` <button data-slot="${l.id}" ${G.money < c ? 'disabled' : ''} style="padding:2px 8px;font-size:12px">➕ 노선 자리 ${won(c)}</button>` : '');
+}
 // 선로 탭: 모든 선로를 나라별로. 구간(노선×지역)은 열린 지역이면 사기 버튼, 아직 안 열린 지역은 잠금 표시
 const TRACK_GROUPS = [['kr', '🇰🇷 한국'], ['nk', '🇰🇵 북한'], ['link', '🌊 해저터널·국경'], ['jp', '🇯🇵 일본'], ['cn', '🇨🇳 중국']];
 function trackGroup(l) {
@@ -992,7 +999,8 @@ function renderTracks() {
       <span class="tag ${S.lineElec(l) ? 'ok' : 'warn'}">${S.lineElec(l) ? '전철화' : '비전철'}</span>
       <span class="tag gray">${l.kind === 'hs' ? '고속 복선' : S.lineDbl(l) ? '복선' : '단선'}</span>
       <span class="tag gray">${S.lineVmax(l)}km/h</span>
-      <div class="muted">${ends(l)}</div>${realSpec(l)}
+      <div class="muted">${ends(l)}</div>
+      <div style="margin:3px 0">${slotHtml(l)}</div>${realSpec(l)}
       <div class="btns">${secs}</div>
       ${own ? `<div class="muted">가장 붐비는 구간 ${Math.round(maxLoad * 100)}% ${maxLoad > 1 ? '<span class="tag warn">용량 초과 → 감속</span>' : ''}</div>
       <div class="btns">${btn('elec', '⚡ 전철화')}${btn('dbl', '🛤 복선화')}${btn('speed', '🚀 고속화')}</div>` : ''}</div>`;
@@ -1332,6 +1340,7 @@ function finishDrawing() {
       stops = o[o.length - 1] === stops[0] ? o.reverse() : o; reordered = true;
     }
   }
+  { const lg = S.buildLegs(drawing.kind, stops), e = lg && S.slotErr(lg); if (e) return toast(e); }
   const r = S.addRoute(drawing.kind, stops);
   drawing = null; cv.classList.remove('drawing'); setHint('');
   if (!r) return toast('노선을 만들 수 없습니다');
@@ -1646,6 +1655,7 @@ document.addEventListener('click', e => {
   else if (d.borrow) { const r = S.borrow(d.borrow === 'max' ? Infinity : +d.borrow); check(r, r.amount ? `${won(r.amount)}을 빌렸습니다` : ''); }
   else if (d.repay) { const r = S.repay(d.repay === 'max' ? Infinity : +d.repay); check(r, r.amount ? `${won(r.amount)}을 갚았습니다` : ''); }
   else if (d.newgame) { showHome(); renderSlots('new'); }
+  else if (d.slot) check(S.buySlot(lines.find(l => l.id === d.slot)), '노선 자리를 늘렸습니다');
   else if (d.lup) { const [id, what] = d.lup.split(':'); check(S.upgradeLine(lines.find(l => l.id === id), what), '공사를 마쳤습니다'); }
 });
 $('depot').addEventListener('click', e => {
@@ -1663,7 +1673,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.66'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.67'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
