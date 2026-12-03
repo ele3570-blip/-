@@ -1,5 +1,5 @@
 import { CFG } from './config'
-import { nextRandom, randInt } from './rng'
+import { nextRandom } from './rng'
 import { fail, OK, TRAIN_TYPES, type CrateTier, type GameState, type Result, type TrainType } from './types'
 
 /** 상자 등급별 부품 확률(%). 화면에 그대로 공개한다. */
@@ -20,7 +20,7 @@ export function openCrate(s: GameState, tier: CrateTier):
     if (r < w) break
     r -= w
   }
-  const count = CFG.partsPerCrate.min + randInt(s, CFG.partsPerCrate.max - CFG.partsPerCrate.min + 1)
+  const count = CFG.partsPerCrate
   s.inventory.parts[type] += count
   s.missions.stats.cratesOpened++
   return { ok: true, type, count }

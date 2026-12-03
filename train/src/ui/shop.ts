@@ -18,6 +18,6 @@ export function renderShop(c: UICtx): string {
   }
   h += `</table><h3>${T.shopUi.odds}</h3><table class="odds"><tr><th></th>${TRAIN_TYPES.map(t => `<th>${T.trainType[t]}</th>`).join('')}</tr>`
   for (const tier of CRATE_TIERS) h += `<tr><td>${T.crate[tier]}</td>${TRAIN_TYPES.map(t => `<td>${CRATE_ODDS[tier][t]}</td>`).join('')}</tr>`
-  h += `</table><p class="muted">상자 하나에 같은 종류 부품 ${CFG.partsPerCrate.min}~${CFG.partsPerCrate.max}개가 같은 확률로 들어 있습니다.</p>`
+  h += `</table><p class="muted">상자 하나를 열면 위 확률로 부품이 ${CFG.partsPerCrate}개 나옵니다.</p>`
   return h
 }

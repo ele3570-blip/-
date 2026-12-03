@@ -134,6 +134,11 @@ export function createMap(world: Container) {
   const stations = new Graphics()
   const labels = new Container()
   world.addChild(tracks, stations, labels)
+  // 독도: 지도 데이터에 없는 작은 섬이라 따로 표시한다(역 아님)
+  const DOKDO = project(37.2417, 131.8669)
+  const dokdoLabel = new Text({ text: '독도', style: { fontSize: 12, fill: COLORS.label, fontFamily: 'sans-serif', fontWeight: '600' } })
+  dokdoLabel.anchor.set(-0.25, 0.5)
+  labels.addChild(dokdoLabel)
   const labelById = new Map<StationId, Text>()
   const countById = new Map<StationId, Text>()
   for (const st of STATIONS) {
@@ -208,6 +213,9 @@ export function createMap(world: Container) {
       else solid(tracks, pts, w, color, alpha)
     }
     stations.clear()
+    stations.circle(DOKDO.x, DOKDO.y, 3 * k).fill(COLORS.land).stroke({ width: 1.2 * k, color: COLORS.border })
+    dokdoLabel.position.set(DOKDO.x + 2 * k, DOKDO.y)
+    dokdoLabel.scale.set(k)
     for (const st of STATIONS) {
       const { x, y } = stationXY(st.id)
       const owned = st.id in s.stations

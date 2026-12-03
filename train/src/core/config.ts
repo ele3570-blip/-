@@ -36,7 +36,8 @@ export const CFG = {
   transferJobBonus: 1.5,
   crateOpenCost: { common: 50, rare: 150, special: 400 } as Record<CrateTier, number>,
   crateShopTickets: { common: 2, rare: 5, special: 12 } as Record<CrateTier, number>,
-  partsPerCrate: { min: 2, max: 4 },
+  /** 상자 하나를 열면 나오는 부품 수 */
+  partsPerCrate: 1,
   partsForLocomotive: 10,
   partsForFuelCar: 4,
   crateOdds: {

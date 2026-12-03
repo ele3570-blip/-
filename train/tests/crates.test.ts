@@ -18,14 +18,14 @@ test('일반 상자 10000번: 자기부상 0번, 증기 비율 45~55%', () => {
   expect(counts.steam / 10000).toBeGreaterThan(0.45)
   expect(counts.steam / 10000).toBeLessThan(0.55)
 })
-test('상자를 열면 같은 종류 부품 2~4개, 상자와 코인 차감, 통계 증가', () => {
+test('상자를 열면 부품이 딱 1개, 상자와 코인 차감, 통계 증가', () => {
   const s = newGame(0, 5)
   s.inventory.crates.rare = 1
   const r = openCrate(s, 'rare')
   expect(r.ok).toBe(true)
   if (!r.ok) return
-  expect(r.count).toBeGreaterThanOrEqual(2); expect(r.count).toBeLessThanOrEqual(4)
-  expect(s.inventory.parts[r.type]).toBe(r.count)
+  expect(r.count).toBe(1)
+  expect(s.inventory.parts[r.type]).toBe(1)
   expect(s.inventory.crates.rare).toBe(0)
   expect(s.coins).toBe(850)
   expect(s.missions.stats.cratesOpened).toBe(1)
