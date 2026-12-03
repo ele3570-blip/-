@@ -10,6 +10,8 @@ web = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 txt = open(os.path.join(web, 'data.js'), encoding='utf-8').read()
 d = json.loads(txt[txt.index('{'):txt.rindex('}') + 1])
 st = d['stations']
+REMOVE_LINES = {'gyooe'}  # 시험판에서 지운 선로(교외선)
+d['lines'] = [l for l in d['lines'] if l['id'] not in REMOVE_LINES]
 deg = {}
 for l in d['lines']:
     for i, s in enumerate(l['stations']):
@@ -93,6 +95,12 @@ for j in into:
     s = st[j]; st[j] = {'name': s['name'], 'lon': s['lon'], 'lat': s['lat'], 'on': 0, 'off': 0, 'ktx': 0, 'region': '', 'si': '', 'gone': 1, 'was': {'on': s['on'], 'region': s['region']}}
 print('합친 역:', ', '.join(merged))
 drop |= set(into)
+# 어느 선로에도 없는 역(지운 선로에만 있던 역)은 빈 자리로
+inline = {x for l in d['lines'] for x in l['stations']}
+for i, s in enumerate(st):
+    if not s.get('gone') and i not in inline and s['region']:
+        st[i] = {'name': s['name'], 'lon': s['lon'], 'lat': s['lat'], 'on': 0, 'off': 0, 'ktx': 0, 'region': '', 'si': '', 'gone': 1, 'was': {'on': s['on'], 'region': s['region']}}
+        drop.add(i)
 pre = txt[:txt.index('{')]
 open(os.path.join(web, 'data_lite.js'), 'w', encoding='utf-8').write(pre + json.dumps(d, ensure_ascii=False, separators=(',', ':')) + txt[txt.rindex('}') + 1:])
 left = sum(1 for s in st if kr(s) and not s.get('gone'))
