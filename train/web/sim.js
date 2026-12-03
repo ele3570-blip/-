@@ -1548,6 +1548,15 @@ function deserialize(s) {
     ownedSecs: new Set(o.ownedSecs || []), ownedSt: new Set(o.ownedSt || []),
     nextRouteNo: o.nextRouteNo, nextTrainId: o.nextTrainId, history: o.history || [], t: CFG.dayStartMin, today: newToday(), waiting: new Map(), tunnel: o.tunnel || null, licenses: new Set(o.licenses || []), stDev: o.stDev || {} });
   G.mon = o.mon || newMonth();
+  // 합친 선로(v0.74: 동해선(부산~포항)+동해선(포항~삼척) → 동해선): 산 선로·개량을 새 선로 id로(개량은 둘 중 높은 쪽)
+  { const MERGED = { donghae_s: 'donghae', donghae_n: 'donghae' }, fix = id => id.replace(/^([a-z_]+)(?=[|@])/, m => MERGED[m] || m);
+    G.ownedSecs = new Set([...G.ownedSecs].map(fix));
+    for (const [a, b] of Object.entries(MERGED)) {
+      const u = G.lineUp[a]; if (!u) continue; delete G.lineUp[a];
+      const t = G.lineUp[b] = G.lineUp[b] || {};
+      if (u.elec) t.elec = true; if (u.dbl) t.dbl = true;
+      t.speed = Math.max(t.speed || 0, u.speed || 0) || undefined; t.lv = Math.max(t.lv || 0, u.lv || 0) || undefined;
+    } }
   // v0.31~v0.34 불러오기 버그 복구: 날짜·연 지역이 처음 값으로 돌아갔던 저장 → 결산 기록·산 역/구간으로 되살림
   { const last = Math.max(0, ...G.history.map(h => h.day || 0));
     if (!(G.day > last)) G.day = last + 1;

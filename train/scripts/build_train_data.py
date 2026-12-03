@@ -43,16 +43,14 @@ LINES = [
     ('daegu', '대구선', 'conv', True, True, 150, '동대구 하양 영천'),
     ('gangneung', '강릉선', 'hs', True, True, 250, '서원주 만종 횡성 둔내 평창 진부 강릉'),
     ('jungbu', '중부내륙선', 'conv', True, False, 230,
-     '판교(경기) 부발 가남 감곡장호원 앙성온천 충주 살미 수안보온천 연풍 문경'),
+     '수서 판교(경기) 부발 가남 감곡장호원 앙성온천 충주 살미 수안보온천 연풍 문경 상주 김천'),  # 위로 수서(SRT), 아래로 문경–김천(계획)
     ('gyeongbuk', '경북선', 'conv', False, False, 100, '김천 청리 상주 함창 점촌 용궁 개포 예천 영주'),
     ('yeongdong', '영동선', 'conv', True, False, 100,
      '영주 봉화 춘양 임기 현동 분천 양원 승부 석포 철암 동백산 도계 신기 동해 묵호 정동진 강릉'),
     ('taebaek', '태백선', 'conv', True, False, 100, '제천 쌍룡 영월 예미 민둥산 사북 고한 태백 동백산'),
     ('samcheok', '삼척선', 'conv', False, False, 80, '동해 추암 삼척해변 삼척'),
-    ('donghae_s', '동해선(부산~포항)', 'conv', True, True, 150,
-     '부전 센텀 신해운대 기장 남창 태화강 북울산 경주 서경주 안강 포항'),
-    ('donghae_n', '동해선(포항~삼척)', 'conv', False, False, 150,
-     '포항 월포 장사 강구 영덕 영해 고래불 후포 평해 기성 매화 울진 죽변 흥부 옥원 임원 근덕 삼척'),
+    ('donghae', '동해선', 'conv', True, False, 150,
+     '부전 센텀 신해운대 기장 남창 태화강 북울산 경주 서경주 안강 포항 월포 장사 강구 영덕 영해 고래불 후포 평해 기성 매화 울진 죽변 흥부 옥원 임원 근덕 삼척'),
     ('bujeon', '가야선', 'conv', True, True, 100, '부산 부전'),
     ('gyeongjeon_e', '경전선(삼랑진~진주)', 'conv', True, True, 150,
      '삼랑진 한림정 진영 진례 창원중앙 창원 마산 중리 함안 군북 반성 진주'),
@@ -68,7 +66,8 @@ LINES = [
     ('donghae_bukbu', '동해북부선', 'conv', True, False, 200, '강릉 주문진 양양 속초 간성 제진'),
 ]
 # 아직 개통 안 한 역(승하차 자료 없음): 하루 승차·하차 추정(비슷한 규모 강원 동해안 역: 동해 1,160 · 묵호 620 · 정동진 350명)
-PLANNED_ON = {'주문진': 400, '양양': 500, '속초': 1500, '간성': 250, '제진': 100}
+PLANNED_ON = {'주문진': 400, '양양': 500, '속초': 1500, '간성': 250, '제진': 100,
+              '수서': 24000}  # 수서: SRT(SR 운영)라 코레일 자료에 없음 → SRT 승차 대략값
 CURVE = {'conv': 1.15, 'hs': 1.05}
 # 실제 선로 모양이 없는 구간의 실제 거리(km): 중앙선 서울–청량리(용산·왕십리 경유, KTX-이음이 다니는 길)
 KM_FIX = {('jungang', '서울', '청량리'): 12.9}
@@ -88,7 +87,7 @@ COORD_FIX = {
     '대곡': (126.8112, 37.6315),
     # 동해북부선 계획 역(대략 위치)
     '주문진': (128.8215, 37.8930), '양양': (128.6370, 38.0580), '속초': (128.5740, 38.1960),
-    '간성': (128.4650, 38.3780), '제진': (128.4080, 38.5520),
+    '간성': (128.4650, 38.3780), '제진': (128.4080, 38.5520), '수서': (127.1043, 37.4875),
 }
 COORD_MID = {'일신': ('석불', '매곡'), '판교(충남)': ('웅천', '서천')}  # 좌표 없음 → 이웃 역 가운데
 
@@ -383,9 +382,13 @@ def main():
                          'region': creg[locate(lon, lat, cadm)['shapeName']], 'si': '', 'cn': 1})
         coord[s] = (lon, lat)
 
-    # 새로 넣은 계획 역은 맨 뒤로: 역 번호(저장 파일이 씀)가 예전 역과 같게 유지되도록
-    planned = [stations[idx[n]] for n in PLANNED_ON if n in idx]
-    stations = [st for st in stations if not any(st is p for p in planned)] + planned
+    # 역 번호(저장 파일이 씀)를 지난번 data.js와 같게: 예전 역은 예전 순서 그대로, 새 역은 맨 뒤에
+    prev = []
+    if os.path.exists(OUT):
+        txt = open(OUT, encoding='utf-8').read()
+        prev = [st['name'] for st in json.loads(txt[txt.index('{'):txt.rindex('}') + 1])['stations']]
+    rank = {n: i for i, n in enumerate(prev)}
+    stations.sort(key=lambda st: rank.get(st['name'], len(prev)))  # 안정 정렬: 새 역끼리는 만든 순서
     idx = {st['name']: i for i, st in enumerate(stations)}
 
     # 검사: 이웃 역이 너무 멀거나 지그재그면 알림
