@@ -382,6 +382,7 @@ function draw() {
   ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   const labels = [];
   for (const s of stations) {
+    if (s.gone) continue; // 지운 선로의 역(번호만 남은 빈 자리)
     const open = S.isOpen(s), X = sx(s.x), Y = sy(s.y);
     if (X < -40 || Y < -40 || X > W + 40 || Y > H + 40) continue;
     const rad = stationR(s);
@@ -1412,7 +1413,7 @@ function cancelEdit() { if (!editing) return; editing = null; cv.classList.remov
 // ───────────────────────── 입력 ─────────────────────────
 function stationAt(px, py) {
   let best = null, bd = 14;
-  for (const s of stations) { const d = Math.hypot(sx(s.x) - px, sy(s.y) - py) - stationR(s); if (d < bd) { bd = d; best = s; } }
+  for (const s of stations) { if (s.gone) continue; const d = Math.hypot(sx(s.x) - px, sy(s.y) - py) - stationR(s); if (d < bd) { bd = d; best = s; } }
   return best;
 }
 // 지도에 보일 열차: 노선마다 한 대(선택·마우스 올린 열차가 그 노선 것이면 그 열차)
@@ -1689,7 +1690,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.74'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.75'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });

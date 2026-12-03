@@ -30,7 +30,6 @@ LINES = [
      '오송 공주 익산 정읍 광주송정'),
     ('honam', '호남선', 'conv', True, True, 150,
      '대전 서대전 계룡 연산 논산 강경 함열 익산 김제 신태인 정읍 백양사 장성 광주송정 나주 다시 함평 무안 몽탄 일로 임성리 목포'),
-    ('gwangju', '광주선', 'conv', True, False, 100, '광주송정 극락강 광주'),
     ('jeolla', '전라선', 'conv', True, True, 150,
      '익산 삼례 전주 임실 오수 남원 곡성 구례구 순천 여천 여수엑스포'),
     ('janghang', '장항선', 'conv', False, False, 120,
@@ -60,14 +59,18 @@ LINES = [
     ('namhae', '남해선', 'conv', True, False, 150, '임성리 영암 해남 강진 전남장흥 장동 신보성 보성'),
     ('gyeongui', '경의선', 'conv', True, True, 120, '서울 행신 대곡 임진강 도라산'),  # 도라산에서 북한 평부선으로
     ('gyooe', '교외선', 'conv', False, False, 80, '대곡 원릉 일영 장흥 송추 의정부'),
-    ('gyeongwon', '경원선', 'conv', True, True, 100, '청량리 의정부 동두천'),
+    ('gyeongwon', '경원선', 'conv', True, True, 100, '청량리 의정부 동두천 연천 신탄리 백마고지'),  # 백마고지에서 북한 평강(강원선)으로(nk_data)
+    # 춘천–속초 동서고속화철도(공사 중, 단선 전철 250km/h)
+    ('dongseo', '동서고속화철도', 'conv', True, False, 250, '춘천 화천 양구 인제 백담 속초'),
     ('gyeongchun', '경춘선', 'conv', True, True, 180, '상봉 춘천'),
     # 동해북부선(공사 중, 단선 전철 200km/h): 강릉–제진. 제진에서 북한 동해선(금강산청년)으로 이어짐(nk_data)
     ('donghae_bukbu', '동해북부선', 'conv', True, False, 200, '강릉 주문진 양양 속초 간성 제진'),
 ]
 # 아직 개통 안 한 역(승하차 자료 없음): 하루 승차·하차 추정(비슷한 규모 강원 동해안 역: 동해 1,160 · 묵호 620 · 정동진 350명)
 PLANNED_ON = {'주문진': 400, '양양': 500, '속초': 1500, '간성': 250, '제진': 100,
-              '수서': 24000}  # 수서: SRT(SR 운영)라 코레일 자료에 없음 → SRT 승차 대략값
+              '수서': 24000,
+              '연천': 600, '신탄리': 100, '백마고지': 150,  # 경원선 연천 이북: 코레일 자료에 없음
+              '화천': 200, '양구': 250, '인제': 300, '백담': 200}  # 동서고속화철도 계획 역  # 수서: SRT(SR 운영)라 코레일 자료에 없음 → SRT 승차 대략값
 CURVE = {'conv': 1.15, 'hs': 1.05}
 # 실제 선로 모양이 없는 구간의 실제 거리(km): 중앙선 서울–청량리(용산·왕십리 경유, KTX-이음이 다니는 길)
 KM_FIX = {('jungang', '서울', '청량리'): 12.9}
@@ -88,6 +91,7 @@ COORD_FIX = {
     # 동해북부선 계획 역(대략 위치)
     '주문진': (128.8215, 37.8930), '양양': (128.6370, 38.0580), '속초': (128.5740, 38.1960),
     '간성': (128.4650, 38.3780), '제진': (128.4080, 38.5520), '수서': (127.1043, 37.4875),
+    '화천': (127.7080, 38.1060), '양구': (127.9900, 38.1050), '인제': (128.1700, 38.0690), '백담': (128.3700, 38.1650),
 }
 COORD_MID = {'일신': ('석불', '매곡'), '판교(충남)': ('웅천', '서천')}  # 좌표 없음 → 이웃 역 가운데
 
@@ -332,7 +336,7 @@ def main():
             coord[s] = (lon, lat)
 
     # 북한 승객: 인구 추정을 한국 전체 승차 × NK.TOTAL_RATIO 가 되도록 맞춤(한국보다 조금 적게)
-    kr_on = sum(st['on'] for st in stations if not st.get('est'))
+    kr_on = sum(st['on'] for st in stations if not st.get('est') and st['name'] not in PLANNED_ON)  # 추정 승차(계획 역·수서)는 빼고 실제 자료만
     nk_st = [st for st in stations if st.get('est')]
     # 인구를 모르는 작은 역은 소형역(하루 SMALL_ON명), 나머지(도시 역)가 남은 승객을 인구^FLATTEN 비율로 나눔
     small = [st for st in nk_st if st['on'] == NK.SMALL]
@@ -388,6 +392,15 @@ def main():
         txt = open(OUT, encoding='utf-8').read()
         prev = [st['name'] for st in json.loads(txt[txt.index('{'):txt.rindex('}') + 1])['stations']]
     rank = {n: i for i, n in enumerate(prev)}
+    # 지난번에 있었는데 이제 어느 선로에도 없는 역(선로를 지운 경우): 번호를 지키려고 빈 역으로 남김(gone, 지역 없음)
+    have = {st['name'] for st in stations}
+    if prev:
+        ptxt = json.loads(txt[txt.index('{'):txt.rindex('}') + 1])['stations']
+        for st in ptxt:
+            if st['name'] not in have:
+                stations.append({'name': st['name'], 'lon': st['lon'], 'lat': st['lat'], 'on': 0, 'off': 0, 'ktx': 0, 'region': '', 'si': '', 'gone': 1,
+                                 'was': {'on': st.get('was', st)['on'], 'region': st.get('was', st)['region']}})  # 예전 값(가진 역 돌려줄 때)
+                print(f"  - 선로에서 빠진 역(빈 자리로 남김): {st['name']}", file=sys.stderr)
     stations.sort(key=lambda st: rank.get(st['name'], len(prev)))  # 안정 정렬: 새 역끼리는 만든 순서
     idx = {st['name']: i for i, st in enumerate(stations)}
 

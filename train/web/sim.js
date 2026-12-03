@@ -640,7 +640,7 @@ function destWeights(o) {
   if (w) return w;
   w = new Map();
   for (const d of stations) {
-    if (d === o) continue;
+    if (d === o || d.gone) continue;
     const km = distKm(o, d);
     if (km < CFG.minTripKm) continue;
     w.set(d.id, (d.off * devMul(d) + 1) * (Math.exp(-km / CFG.tripDecayKm) + CFG.tripFloor + CFG.tripLocal * Math.exp(-km / CFG.tripLocalKm)));
@@ -1548,6 +1548,9 @@ function deserialize(s) {
     ownedSecs: new Set(o.ownedSecs || []), ownedSt: new Set(o.ownedSt || []),
     nextRouteNo: o.nextRouteNo, nextTrainId: o.nextTrainId, history: o.history || [], t: CFG.dayStartMin, today: newToday(), waiting: new Map(), tunnel: o.tunnel || null, licenses: new Set(o.licenses || []), stDev: o.stDev || {} });
   G.mon = o.mon || newMonth();
+  // 지운 선로의 역(gone)·선로: 가진 역은 역값을 돌려주고 지움, 없는 선로 id는 버림(v0.75: 광주선)
+  for (const id of [...G.ownedSt]) if (stations[id]?.gone) { G.ownedSt.delete(id); G.money += stationPrice({ ...stations[id], ...(stations[id].was || {}) }); }
+  G.ownedSecs = new Set([...G.ownedSecs].filter(id => id.includes('@') || secById.has(id)));
   // 합친 선로(v0.74: 동해선(부산~포항)+동해선(포항~삼척) → 동해선): 산 선로·개량을 새 선로 id로(개량은 둘 중 높은 쪽)
   { const MERGED = { donghae_s: 'donghae', donghae_n: 'donghae' }, fix = id => id.replace(/^([a-z_]+)(?=[|@])/, m => MERGED[m] || m);
     G.ownedSecs = new Set([...G.ownedSecs].map(fix));
