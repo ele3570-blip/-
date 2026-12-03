@@ -135,7 +135,7 @@ const regionLv = id => CFG.gate.region[id] || 1;
 const realSpec = l => l.real && (l.real.elec !== S.lineElec(l) || l.real.dbl !== S.lineDbl(l) || l.real.vmax > S.lineVmax(l))
   ? `<div class="muted" style="font-size:12px">실제 선로: ${l.real.elec ? '전철' : '비전철'} · ${l.kind === 'hs' ? '고속 복선' : l.real.dbl ? '복선' : '단선'} · ${l.real.vmax}km/h (개량해서 따라잡기)</div>` : '';
 const lvLocked = need => S.level() < need;
-const lockTag = need => `🔒 Lv${need}`;
+const lockTag = need => `🔒 회사 Lv${need}`; // 회사 레벨 조건(선로·열차 등급과 헷갈리지 않게 '회사'를 붙임)
 const canUnlock = id => !G.unlocked.has(id) && S.regionReachable(id) && !lvLocked(regionLv(id));
 
 // ───────────────────────── 노선 겹침: 구간마다 나란히 ─────────────────────────
@@ -416,9 +416,9 @@ function draw() {
     });
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
-  // 기다리는 승객
+  // 기다리는 승객(범례의 👥 로 끄고 켬)
   ctx.font = '700 11px sans-serif'; ctx.textBaseline = 'middle';
-  for (const [sid, q] of G.waiting) {
+  if (showWaiting) for (const [sid, q] of G.waiting) {
     if (!q.length) continue;
     const s = stations[sid], X = sx(s.x) + stationR(s) + 9, Y = sy(s.y) + 2;
     const txt = String(q.length), w = Math.max(18, ctx.measureText(txt).width + 8);
@@ -755,11 +755,11 @@ function trackHtml(e) {
 // 선로 레벨업 버튼: 전철화·복선화/증설·고속화 중 지금 할 수 있는 것을 한 번에
 const UP_NAME = { elec: '⚡전철화', dbl: '🛤복선화', lv: '🏗선로 증설', speed: '🚀+30km/h' };
 function trackUpHtml(l) {
-  const P = S.trackUpPlan(l), lv = S.lineLv(l);
-  const locked = P.locked.length ? `<div class="muted" style="font-size:12px">${P.locked.map(x => `${lockTag(x.need)} ${UP_NAME[x.w]}`).join(' · ')} (그 레벨부터 레벨업에 함께 들어감)</div>` : '';
-  if (!P.parts.length) return `<div class="btns" style="margin-top:4px">${P.locked.length ? `<button disabled>${lockTag(Math.min(...P.locked.map(x => x.need)))} 🔧 선로 레벨업</button>` : '<span class="muted">최고 등급 선로입니다</span>'}</div>${locked}`;
+  const P = S.trackUpPlan(l), lv = S.lineLv(l), maxLv = CFG.lineLv.cap.length;
+  const locked = P.locked.length ? `<div class="muted" style="font-size:12px">${P.locked.map(x => `${UP_NAME[x.w]}: 회사 Lv${x.need}부터`).join(' · ')} (그때 선로 레벨업에 함께 들어감)</div>` : '';
+  if (!P.parts.length) return `<div class="btns" style="margin-top:4px">${P.locked.length ? `<button disabled>🔒 🔧 선로 레벨업 (회사 Lv${Math.min(...P.locked.map(x => x.need))} 필요)</button>` : '<span class="muted">최고 등급 선로입니다</span>'}</div>${locked}`;
   return `<div class="btns" style="margin-top:4px"><button class="primary" data-lup="${l.id}:up" ${G.money < P.cost ? 'disabled' : ''}>🔧 선로 레벨업 ${won(P.cost)}</button></div>
-    <div class="muted" style="font-size:12px">Lv${lv}${P.parts.some(x => x.w === 'dbl' || x.w === 'lv') ? `→${lv + 1}` : ''}: ${P.parts.map(x => UP_NAME[x.w]).join(' · ')}</div>${locked}`;
+    <div class="muted" style="font-size:12px">선로 Lv${lv}${P.parts.some(x => x.w === 'dbl' || x.w === 'lv') ? `→${lv + 1}` : ''}: ${P.parts.map(x => UP_NAME[x.w]).join(' · ')}</div>${locked}`;
 }
 function regionHtml(id) {
   const name = S.regionName[id], open = G.unlocked.has(id), c = CFG.unlockCost[id], reach = S.regionReachable(id);
@@ -1115,6 +1115,7 @@ function renderBadges() {
   const can = S.D.regions.filter(r => !G.unlocked.has(r.id) && S.regionReachable(r.id) && G.money >= CFG.unlockCost[r.id]).length;
   $('bRegions').textContent = can || '';
 }
+let showWaiting = (() => { try { return localStorage.getItem('korea-rail-wait') !== '0'; } catch (e) { return true; } })();
 // 지도 범례 두 번째 줄: 역 규모 모양
 (function stationLegend() {
   const svg = t => {
@@ -1125,6 +1126,12 @@ function renderBadges() {
   const row = document.createElement('div'); row.className = 'lgrow';
   row.innerHTML = STATION_TIERS.map(t => `<span title="하루 승차 ${t.min.toLocaleString()}명 이상">${svg(t)}${t.name.replace('역', '')}</span>`).join('');
   $('legend').appendChild(row);
+  const tg = document.createElement('div'); tg.className = 'lgrow';
+  tg.innerHTML = `<span id="waitToggle" style="pointer-events:auto;cursor:pointer;user-select:none" title="역 옆 기다리는 승객 수 숫자 보이기·숨기기"></span>`;
+  $('legend').appendChild(tg);
+  const paint = () => { $('waitToggle').innerHTML = `<b style="display:inline-block;min-width:18px;height:14px;border-radius:7px;background:${showWaiting ? '#4f46e5' : '#cbd5e1'};color:#fff;font-size:10px;text-align:center;line-height:14px">${showWaiting ? '12' : '–'}</b> 대기 인원 ${showWaiting ? '보임' : '숨김'} <span class="muted">(눌러서 ${showWaiting ? '숨기기' : '보기'})</span>`; };
+  $('waitToggle').addEventListener('click', e => { e.stopPropagation(); showWaiting = !showWaiting; try { localStorage.setItem('korea-rail-wait', showWaiting ? '1' : '0'); } catch (err) { /* 저장 불가 */ } paint(); });
+  paint();
 })();
 // 회사 레벨: 위쪽 배지(진행 막대), 누르면 레벨 표
 function levelHtml() {
@@ -1707,7 +1714,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.87'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.88'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
