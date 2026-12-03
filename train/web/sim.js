@@ -411,12 +411,15 @@ function addRoute(kind, stops, name) {
 }
 // ── 노선 슬롯: 선로마다 지나갈 수 있는 노선 수 ──
 const lineRoutes = (l, except) => G.routes.filter(r => r !== except && r.legs.some(g => g.edges.some(e => e.line === l)));
+// 노선 자리는 역 사이 선로마다 셈: 이 선로에서 노선이 가장 많이 지나는 구간의 노선 수(긴 선로를 합쳐도 자리가 줄지 않게)
+const edgeRoutes = (e, except) => G.routes.filter(r => r !== except && r.legs.some(g => g.edges.includes(e))).length;
+const lineLoad = (l, except) => Math.max(0, ...l.edges.map(e => edgeRoutes(e, except)));
 const slotBase = l => CFG.lineLv.slots[lineLv(l) - 1];
 const slotMax = l => slotBase(l) + (G.lineSlots[l.id] || 0); // lineSlots: 예전 저장에서 이미 있던 노선이 들어가도록 준 자리
 // 이 정차역들로 노선을 만들(바꿀) 때 슬롯이 모자란 선로가 있으면 이유
 function slotErr(legs, except) {
-  const ls = new Set(); for (const g of legs) for (const e of g.edges) ls.add(e.line);
-  for (const l of ls) { const n = lineRoutes(l, except).length; if (n >= slotMax(l)) return `${l.name}의 노선 자리가 가득 찼습니다(${n}/${slotMax(l)}). 🔧 선로 탭에서 선로 등급을 올리세요(복선화·선로 증설)`; }
+  const es = new Set(); for (const g of legs) for (const e of g.edges) es.add(e);
+  for (const e of es) { const l = e.line, n = edgeRoutes(e, except); if (n >= slotMax(l)) return `${l.name} ${stations[e.a].name}–${stations[e.b].name} 구간의 노선 자리가 가득 찼습니다(${n}/${slotMax(l)}). 🔧 선로 탭에서 선로 등급을 올리세요(복선화·선로 증설)`; }
   return null;
 }
 function routeTitle(r) { return r.name || `${stations[r.stops[0]].name}–${stations[r.stops[r.stops.length - 1]].name}`; }
@@ -1566,14 +1569,18 @@ function deserialize(s) {
       return [];
     })); }
   // 합친 선로(v0.74: 동해선(부산~포항)+동해선(포항~삼척) → 동해선): 산 선로·개량을 새 선로 id로(개량은 둘 중 높은 쪽)
-  { const MERGED = { donghae_s: 'donghae', donghae_n: 'donghae' }, fix = id => id.replace(/^([a-z_]+)(?=[|@])/, m => MERGED[m] || m);
+  { const MERGED = { donghae_s: 'donghae', donghae_n: 'donghae', // v0.77: 끝과 끝이 이어지는 선로를 하나로
+      gyeongjeon_e: 'gyeongjeon', gyeongjeon_m: 'gyeongjeon', gyeongjeon_w: 'gyeongjeon', bujeon: 'donghae', samcheok: 'donghae',
+      pyongbu: 'gyeongui', pyongui: 'gyeongui', gyeongwon_nk: 'gyeongwon', gangwon_n: 'gyeongwon', donghae_nk: 'donghae_bukbu', geumgang: 'donghae_bukbu',
+      dongseo: 'gyeongchun', jp_tokaido_s: 'jp_tokaido_sanyo_s', jp_sanyo_s: 'jp_tokaido_sanyo_s', jp_tohoku_s: 'jp_tohoku_hokkaido_s', jp_hokkaido_s: 'jp_tohoku_hokkaido_s' }, fix = id => id.replace(/^([a-z_]+)(?=[|@])/, m => MERGED[m] || m);
     G.ownedSecs = new Set([...G.ownedSecs].map(fix));
     for (const [a, b] of Object.entries(MERGED)) {
       const u = G.lineUp[a]; if (!u) continue; delete G.lineUp[a];
       const t = G.lineUp[b] = G.lineUp[b] || {};
       if (u.elec) t.elec = true; if (u.dbl) t.dbl = true;
       t.speed = Math.max(t.speed || 0, u.speed || 0) || undefined; t.lv = Math.max(t.lv || 0, u.lv || 0) || undefined;
-    } }
+    }
+    for (const [a, b] of Object.entries(MERGED)) if (G.lineSlots[a]) { G.lineSlots[b] = Math.max(G.lineSlots[b] || 0, G.lineSlots[a]); delete G.lineSlots[a]; } }
   // v0.31~v0.34 불러오기 버그 복구: 날짜·연 지역이 처음 값으로 돌아갔던 저장 → 결산 기록·산 역/구간으로 되살림
   { const last = Math.max(0, ...G.history.map(h => h.day || 0));
     if (!(G.day > last)) G.day = last + 1;
@@ -1606,7 +1613,7 @@ function deserialize(s) {
     const want = 4 + k, u = G.lineUp[l.id] = G.lineUp[l.id] || {};
     while (lineLv(l) < 5 && slotBase(l) < want) u.lv = lineLv(l) + 1;
   }
-  G.lineSlots = {}; for (const l of lines) { const n = lineRoutes(l).length; if (n > slotMax(l)) G.lineSlots[l.id] = n - slotBase(l); }
+  G.lineSlots = {}; for (const l of lines) { const n = lineLoad(l); if (n > slotMax(l)) G.lineSlots[l.id] = n - slotBase(l); }
   G.trains = [];
   for (const t of o.trains) {
     const r = G.routes.find(x => x.no === t.route);
@@ -1634,7 +1641,7 @@ function setupNewGame() {
   rebuildNetwork();
 }
 
-root.SIM = { buyableSecs, legacySecs, lineRoutes, slotBase, slotMax, slotErr, lineLv, lvGateOf, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
+root.SIM = { buyableSecs, legacySecs, lineRoutes, lineLoad, edgeRoutes, slotBase, slotMax, slotErr, lineLv, lvGateOf, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
   sectionPrice, buySection, missingSections, buySections, ownedKm, regionName, toKm, distKm, isOpen, lineElec, lineDbl, lineVmax, edgeOpen, edgeCap,
   kindOf, tierOf, needsElec, edgeAllowed, findPath, buildLegs, addRoute, routeTitle, routeKm, routeHasNonElec, routeOpen, routeTrains,
   legMinutes, edgeSpeed, cycleMinutes, headway, rideMinutes, rideKm, rebuildNetwork, planFrom, hourShare, peakAt, tick, satPct, closeDay, startNextDay,

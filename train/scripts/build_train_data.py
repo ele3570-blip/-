@@ -219,6 +219,43 @@ LINE_CROSS = {'jp_tunnel': ['ktx', 'shinkansen']}
 LINE_CROSS.update({lid: CN.CROSS[c] for lid, *_x, c in CN.CN_LINES if c in CN.CROSS})
 CN_COORD = {CN_NAME[k]: (v[0], v[1]) for k, v in CN.STATIONS.items() if k in CN_NAME}
 ALL_LINES = LINES + NK_LINES + JP_LINES + CN_LINES
+# 끝과 끝이 이어지는 같은 축의 선로는 하나로 합침(새 id, 이름, [합칠 선로 id들]). 속성(종류·전철·복선·속도)은 첫 선로를 따름
+MERGES = [
+    ('gyeongjeon', '경전선', ['gyeongjeon_e', 'gyeongjeon_m', 'gyeongjeon_w']),          # 삼랑진–진주–순천–광주송정
+    ('donghae', '동해선', ['bujeon', 'donghae', 'samcheok']),                             # 부산–부전–포항–삼척–동해
+    ('gyeongui', '경의선', ['gyeongui', 'pyongbu', 'pyongui']),                           # 서울–도라산–평양–신의주
+    ('gyeongwon', '경원선', ['gyeongwon', 'gyeongwon_nk', 'gangwon_n']),                  # 청량리–백마고지–평강–원산–고원
+    ('donghae_bukbu', '동해북부선', ['donghae_bukbu', 'donghae_nk', 'geumgang']),          # 강릉–제진–금강산–안변
+    ('gyeongchun', '경춘선·동서고속화철도', ['gyeongchun', 'dongseo']),                    # 상봉–춘천–속초
+    ('jp_tokaido_sanyo_s', '도카이도·산요 신칸센', ['jp_tokaido_s', 'jp_sanyo_s']),        # 도쿄–신오사카–하카타
+    ('jp_tohoku_hokkaido_s', '도호쿠·홋카이도 신칸센', ['jp_tohoku_s', 'jp_hokkaido_s']),  # 도쿄–신아오모리–신하코다테호쿠토
+]
+def _rev(g):
+    return g and {**g, 'pts': g['pts'][::-1] if g.get('pts') else g.get('pts')}
+def _merge(all_lines):
+    by = {l[0]: l for l in all_lines}
+    out, used = [], set()
+    for nid, nm, parts in MERGES:
+        seq = by[parts[0]][6].split()
+        for pid in parts[1:]:
+            q = by[pid][6].split()
+            if q[0] == seq[-1]: seq += q[1:]
+            elif q[-1] == seq[-1]: seq += q[::-1][1:]
+            elif q[-1] == seq[0]: seq = q[:-1] + seq
+            elif q[0] == seq[0]: seq = q[::-1][:-1] + seq
+            else: raise SystemExit(f'합칠 수 없음: {nid} {pid}')
+        used.update(parts)
+        f = by[parts[0]]
+        if parts[0] in LINE_COUNTRY: LINE_COUNTRY[nid] = LINE_COUNTRY[parts[0]]
+        by[nid] = (nid, nm, f[2], f[3], f[4], f[5], ' '.join(seq))
+    first = {m[2][0]: m[0] for m in MERGES}
+    for l in all_lines:
+        if l[0] in first: out.append(by[first[l[0]]])
+        elif l[0] not in used: out.append(l)
+    return out
+KIND_OF = {l[0]: l[2] for l in ALL_LINES}
+MERGED_FROM = {nid: parts for nid, _n, parts in MERGES}
+ALL_LINES = _merge(ALL_LINES)
 
 
 def all_coords():
@@ -406,11 +443,17 @@ def main():
 
     # 검사: 이웃 역이 너무 멀거나 지그재그면 알림
     lines_out = []
+    GPAIR = {}
+    for k, g in GEOM.items():
+        l_, a, b = k.split('|')
+        kd = KIND_OF.get(l_, 'conv')  # 지운·합친 옛 선로 id(동해선 남·북부 등)는 일반선
+        GPAIR.setdefault((kd, a, b), g); GPAIR.setdefault((kd, b, a), _rev(g))
     for lid, name, kind, elec, dbl, vmax, seq in ALL_LINES:
         ss = seq.split()
         segs, geo = [], []
         for a, b in zip(ss, ss[1:]):
-            g = GEOM.get(f'{lid}|{a}|{b}')
+            # 실제 선로 모양: 합친 선로는 원래 선로 것, 옮긴 구간은 같은 종류(일반선/고속선) 선로의 같은 두 역 것
+            g = next((x for pid in [lid, *MERGED_FROM.get(lid, [])] for x in [GEOM.get(f'{pid}|{a}|{b}'), _rev(GEOM.get(f'{pid}|{b}|{a}'))] if x), None) or GPAIR.get((kind, a, b))
             d = g['km'] if g else KM_FIX.get((lid, a, b)) or km(coord[a], coord[b]) * CURVE[kind]
             geo.append(g['pts'] if g else None)
             if not g and d > (90 if kind == 'hs' else 45) and lid not in LINE_COUNTRY: print(f'  ! {name} {a}-{b} {d:.0f}km', file=sys.stderr)

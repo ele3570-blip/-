@@ -978,15 +978,15 @@ function renderRegions() {
 }
 // 노선 자리(슬롯): 지금 지나는 노선 수 / 최대, 그리고 늘리기 버튼(산 구간이 있을 때)
 function slotHtml(l) {
-  const n = S.lineRoutes(l).length, m = S.slotMax(l), v = S.lineLv(l), cap = CFG.lineLv.cap[v - 1] + (l.kind === 'hs' ? CFG.lineLv.hsCapAdd : 0);
-  return `<span class="tag gray" title="선로 등급: 노선 자리와 시간당 열차 한도가 정해짐">선로 Lv${v}</span> <span class="tag ${n >= m ? 'warn' : 'gray'}" title="이 선로를 지나는 노선 수 / 최대">노선 ${n}/${m}</span> <span class="tag gray">시간당 열차 ${cap}대까지</span>`;
+  const n = S.lineLoad(l), m = S.slotMax(l), v = S.lineLv(l), cap = CFG.lineLv.cap[v - 1] + (l.kind === 'hs' ? CFG.lineLv.hsCapAdd : 0);
+  return `<span class="tag gray" title="선로 등급: 노선 자리와 시간당 열차 한도가 정해짐">선로 Lv${v}</span> <span class="tag ${n >= m ? 'warn' : 'gray'}" title="역 사이 구간마다 노선 자리가 따로 있음: 가장 많이 지나는 구간의 노선 수 / 구간마다 최대">노선 ${n}/${m}</span> <span class="tag gray">시간당 열차 ${cap}대까지</span>`;
 }
 // 선로 탭: 모든 선로를 나라별로. 역 사이 선로 보유 수, 열린 곳 한 번에 사기
 const TRACK_GROUPS = [['kr', '🇰🇷 한국'], ['nk', '🇰🇵 북한'], ['link', '🌊 해저터널·국경'], ['jp', '🇯🇵 일본'], ['cn', '🇨🇳 중국']];
 function trackGroup(l) {
   const c = l.country || 'kr';
   if (c === 'tunnel' || c === 'border') return 'link';
-  if (c === 'kr' && l.sections.some(sc => sc.regions.some(r => r.startsWith('nk_')))) return 'nk';
+  if (c === 'kr' && S.stations[l.stations[0]].region.startsWith('nk_')) return 'nk'; // 남쪽에서 북한으로 이어지는 선로(경의선·경원선 등)는 한국
   return c;
 }
 function renderTracks() {
@@ -1690,7 +1690,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.76'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.77'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
