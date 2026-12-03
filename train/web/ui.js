@@ -693,6 +693,18 @@ function trainHtml(t) {
     <div>승객 <b>${t.pax.length}</b> / ${tier.cap}명</div>
     <div class="btns" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${upBtn(t)}<button data-recall="${t.id}">차량기지로 회수</button><button data-selroute="${r.no}">노선 보기</button></div>`;
 }
+// 겹친 곳 목록: 지나는 노선과 선로. 눌러서 보고 싶은 것을 고름
+function pickHtml(p) {
+  const rs = p.rs.filter(r => G.routes.includes(r));
+  const row = 'display:flex;align-items:center;gap:6px;width:100%;text-align:left;margin:3px 0';
+  let h = '';
+  if (rs.length) h += `<div class="wsub">🚆 노선 ${rs.length}개</div>` + rs.map(r => { const K = CFG.kinds[r.kind];
+    return `<button data-selroute="${r.no}" style="${row}"><span style="display:inline-block;width:14px;height:6px;border-radius:3px;background:${r.color}"></span>${K.icon} <b>${esc(S.routeTitle(r))}</b> <span class="muted">${K.name} · ${r.stops.length}역 · 열차 ${S.routeTrains(r).length}대</span></button>`; }).join('');
+  if (p.es.length) h += `<div class="wsub" style="margin-top:6px">🛤 선로 ${p.es.length}개</div>` + p.es.map(e => {
+    const l = e.line, own = e.secs.every(sc => S.secOwned(sc));
+    return `<button data-picktrack="${e.id}" style="${row}"><b>${esc(l.name)}</b> <span class="muted">${esc(stations[e.a].name)}–${esc(stations[e.b].name)} · ${fmt(e.km)}km${own ? ' · 보유' : ''}</span></button>`; }).join('');
+  return h || '<div class="muted">없음</div>';
+}
 // 선로 카드: 누른 역 사이 선로(양 끝 지역이 모두 열려야 살 수 있음)
 function trackHtml(e) {
   const l = e.line, A = stations[e.a], B = stations[e.b];
@@ -757,6 +769,7 @@ function renderInfo() {
     $('infoTitle').textContent = '🚆 열차'; $('info').innerHTML = trainHtml(selected.t);
   } else if (selected.type === 'line') { $('infoTitle').textContent = '🛤 선로'; $('info').innerHTML = lineHtml(selected.l, false);
   } else if (selected.type === 'track') { $('infoTitle').textContent = '🛤 선로'; $('info').innerHTML = trackHtml(selected.e); }
+  else if (selected.type === 'pick') { $('infoTitle').textContent = '📍 여기를 지나는 것'; $('info').innerHTML = pickHtml(selected); }
   else if (selected.type === 'region') { $('infoTitle').textContent = '🗺️ 지역'; $('info').innerHTML = regionHtml(selected.id); }
 }
 
@@ -1449,6 +1462,31 @@ function edgeAt(px, py, tol = 8) {
   edgeAt.d = bd;
   return best;
 }
+// 누른 곳 근처의 모든 선로(가까운 순)
+function edgesAt(px, py, tol = 8) {
+  const out = [];
+  for (const e of edges) { if (!edgeVisible(e)) continue; const d = distToPts(edgeScreen(e, 0), px, py); if (d < tol) out.push({ e, d }); }
+  return out.sort((a, b) => a.d - b.d).map(x => x.e);
+}
+// 누른 곳 근처를 지나는 모든 노선(가까운 순)과, 그 노선이 지나는 그 자리의 선로
+function routesAt(px, py, tol = 8) {
+  const best = new Map();
+  for (const r of G.routes) for (const leg of r.legs) for (const e of leg.edges) {
+    if (!edgeVisible(e)) continue;
+    const d = distToPts(edgeScreen(e, edgeOffset(e, r)), px, py);
+    if (d < tol && !(best.get(r)?.d <= d)) best.set(r, { r, e, d });
+  }
+  return [...best.values()].sort((a, b) => a.d - b.d);
+}
+// 누른 곳의 노선·선로: 하나면 그것, 둘 이상(노선과 선로가 겹친 곳)이면 목록(pick)으로 골라 보게
+function pickAt(px, py, tol) {
+  const hits = routesAt(px, py, tol), rs = hits.map(h => h.r);
+  const es = [...new Set([...hits.map(h => h.e), ...edgesAt(px, py, tol)])];
+  if (rs.length + es.length > 1) return { type: 'pick', rs, es };
+  if (rs.length) return { type: 'route', r: rs[0] };
+  if (es.length) return { type: 'track', e: es[0] };
+  return null;
+}
 const stationDist = (s, px, py) => Math.hypot(sx(s.x) - px, sy(s.y) - py) - stationR(s);
 function routeAt(px, py) {
   let best = null, bd = 6;
@@ -1512,16 +1550,12 @@ function endPointer(e) {
   // 역보다 선로에 확실히 더 가까우면 선로를 고름(축소했을 때 역이 촘촘해서)
   const ed0 = s ? edgeAt(px, py, tol) : null;
   if (t) selected = { type: 'train', t };
-  else if (ed0 && edgeAt.d < stationDist(s, px, py) - 3) selected = { type: 'track', e: ed0 };
+  else if (ed0 && edgeAt.d < stationDist(s, px, py) - 3) selected = pickAt(px, py, tol) || { type: 'track', e: ed0 };
   else if (s) selected = { type: 'station', s };
   else {
-    const r = routeAt(px, py);
-    if (r) selected = { type: 'route', r };
-    else {
-      const ed = edgeAt(px, py, e.pointerType === 'touch' ? 16 : 8);
-      if (ed) selected = { type: 'track', e: ed };
-      else { const rg = regionAt(px, py); selected = rg ? { type: 'region', id: rg.id } : null; }
-    }
+    const pk = pickAt(px, py, tol);
+    if (pk) selected = pk;
+    else { const rg = regionAt(px, py); selected = rg ? { type: 'region', id: rg.id } : null; }
   }
   renderInfo();
 }
@@ -1625,6 +1659,7 @@ document.addEventListener('click', e => {
   }
   else if (d.edit) startEdit(findR(d.edit));
   else if (d.del) { const r = findR(d.del); ask(`${S.routeTitle(r)} 노선을 지울까요?\n열차는 차량기지로 돌아갑니다.`, '지우기').then(ok => { if (ok) { S.deleteRoute(r); selected = null; refreshAll(); } }); }
+  else if (d.picktrack) { selected = { type: 'track', e: edges[+d.picktrack] }; renderInfo(); }
   else if (d.selroute) { selected = { type: 'route', r: findR(d.selroute) }; renderInfo(); }
   else if (d.unlock) { const id = d.unlock; if (check(S.unlockRegion(id), `${S.regionName[id]}을(를) 열었습니다`)) fitStations(stations.filter(s => s.region === id || G.unlocked.has(s.region))); }
   else if (d.region && !e.target.closest('button')) fitStations(stations.filter(s => s.region === d.region));
@@ -1690,7 +1725,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.84'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.85'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
