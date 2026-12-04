@@ -723,7 +723,7 @@ function routeHtml(r) {
   if (!S.routeOpen(r)) h += `<div class="neg">열리지 않은 지역을 지나 운행할 수 없습니다</div>`;
   // 열차 추가 버튼은 등급 올리기 버튼과 같은 줄에
   const cand = G.depot.filter(t => t.kind === r.kind);
-  const addBtn = cand.length ? `<button class="primary" data-add="${r.no}">＋ 열차 추가 <span style="opacity:.8">차량기지 ${cand.length}대</span></button>` : `<button class="primary" data-buyadd="${r.no}" ${G.money < K.price ? 'disabled' : ''}>＋ 열차 추가 <span style="opacity:.8">${K.levels[0].name} 사서 ${won(K.price)}</span></button>`;
+  const addBtn = cand.length ? `<button class="primary" data-add="${r.no}">＋ 열차 추가 <span style="opacity:.8">차량기지 ${cand.length}대</span></button>` : `<button class="primary" data-buyadd="${r.no}" ${G.money < K.price ? 'disabled' : ''}>＋ 열차 추가 <span style="opacity:.8">${won(K.price)}</span></button>`;
   // ＋10대: 차량기지에 있는 같은 종류 열차를 먼저 쓰고 모자라면 삼
   const free10 = G.depot.filter(t => t.kind === r.kind && !S.canDispatch(t, r)).length, buy10 = Math.max(0, 10 - free10);
   const sm = 'style="padding:3px 8px;font-size:12px"'; // ±10대는 작게
@@ -1765,7 +1765,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.96'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.97'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
