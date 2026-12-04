@@ -665,12 +665,15 @@ function hwHtml(r) {
   const o = opts.find(q => q.n === pick) || opts[opts.length - 1], d = o.n - n;
   const free = G.depot.filter(t => t.kind === r.kind && !S.canDispatch(t, r)).length, buyN = Math.max(0, d - free);
   const pOf = m => est ? Math.round(est(m).p / f) : null;
-  const lab = q => `${hwTxt(q.h)}마다 · ${q.n}대${q.n === n ? ' (지금)' : ''}${est ? ` · 하루 ${pOf(q.n) >= 0 ? '+' : ''}${won(pOf(q.n))}` : ''}${q.over ? ' · 🚫 선로 용량 부족' : ''}`;
+  // 하루 이익이 가장 큰 간격(선로 용량 안에서) — ⭐ 표시
+  const best = est ? opts.filter(q => !q.over || q.n === n).reduce((a, q) => !a || pOf(q.n) > pOf(a.n) ? q : a, null) : null;
+  const lab = q => `${q === best ? '⭐ ' : ''}${hwTxt(q.h)}마다 · ${q.n}대${q.n === n ? ' (지금)' : ''}${est ? ` · 하루 ${pOf(q.n) >= 0 ? '+' : ''}${won(pOf(q.n))}` : ''}${q === best ? ' · 최고' : ''}${q.over ? ' · 🚫 선로 용량 부족' : ''}`;
   const manual = r.tt && !r.tt.auto;
   const act = d > 0 ? `＋ ${d}대 넣기${buyN ? ` (${buyN}대 구입 ${won(buyN * K.price)})` : ''}` : d < 0 ? `－ ${-d}대 빼기 (차량기지로)` : manual ? '자동 시간표로 맞추기' : '지금 이 간격입니다';
   return `<div style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin:6px 0">
     <div class="wsub" style="margin:0 0 4px">⏱ 배차 간격 맞추기</div>
     <select data-hwsel="${r.no}" style="font:inherit;padding:4px;border:1px solid #d1d5db;border-radius:6px;width:100%">${opts.map(q => `<option value="${q.n}" ${q.n === o.n ? 'selected' : ''} ${q.over && q.n !== n ? 'disabled' : ''}>${lab(q)}</option>`).join('')}</select>
+    ${best ? `<div style="font-size:12px;margin-top:4px">⭐ 하루 이익이 가장 큰 간격: <b>${hwTxt(best.h)}마다 · ${best.n}대</b> (하루 ${pOf(best.n) >= 0 ? '+' : ''}${won(pOf(best.n))})${best.n === n ? ' — 지금 이 간격' : best.n !== o.n ? ` <button data-hwbest="${r.no}:${best.n}" style="padding:1px 7px;font-size:12px">이걸로 고르기</button>` : ''}</div>` : ''}
     <button ${d > 0 || d < 0 || manual ? 'class="primary"' : 'disabled'} data-sethw="${r.no}:${o.n}" style="margin-top:6px;width:100%" ${buyN && G.money < buyN * K.price ? 'disabled' : ''}>${act}</button>
     ${manual ? '<div class="muted" style="font-size:12px">직접 짠 시간표는 자동 시간표(하루 종일 같은 간격)로 바뀝니다</div>' : ''}
     <div class="muted" style="font-size:12px;margin-top:4px">${est ? `예상 이익은 ${x.from} 기록으로 어림한 값입니다. ` : '열차를 넣고 하루쯤 달리면 간격마다 예상 하루 이익이 보입니다. '}열차를 늘리면 배차가 짧아져 승객이 늘지만 점점 덜 늘고(손님 수에 한계), 열차 한 대 비용은 그대로라 어느 대수부터 이익이 줄어듭니다. 🚫 간격은 선로 용량(시간당 열차 수)이 모자라 낼 수 없습니다 — 선로 레벨업으로 용량을 늘리세요</div></div>`;
@@ -723,7 +726,9 @@ function routeHtml(r) {
   const addBtn = cand.length ? `<button class="primary" data-add="${r.no}">＋ 열차 추가 <span style="opacity:.8">차량기지 ${cand.length}대</span></button>` : `<button class="primary" data-buyadd="${r.no}" ${G.money < K.price ? 'disabled' : ''}>＋ 열차 추가 <span style="opacity:.8">${K.levels[0].name} 사서 ${won(K.price)}</span></button>`;
   // ＋10대: 차량기지에 있는 같은 종류 열차를 먼저 쓰고 모자라면 삼
   const free10 = G.depot.filter(t => t.kind === r.kind && !S.canDispatch(t, r)).length, buy10 = Math.max(0, 10 - free10);
-  const add10 = `<button data-setn="${r.no}:${ts.length + 10}" ${buy10 && G.money < buy10 * K.price ? `disabled title="돈이 ${won(buy10 * K.price - G.money)} 모자랍니다"` : ''}>＋ 10대 <span style="opacity:.8">${buy10 ? `${buy10}대 구입 ${won(buy10 * K.price)}` : '차량기지에서'}</span></button>`;
+  const sm = 'style="padding:3px 8px;font-size:12px"'; // ±10대는 작게
+  const add10 = `<button ${sm} data-setn="${r.no}:${ts.length + 10}" ${buy10 && G.money < buy10 * K.price ? `disabled title="돈이 ${won(buy10 * K.price - G.money)} 모자랍니다"` : `title="${buy10 ? `${buy10}대 구입 ${won(buy10 * K.price)}` : '차량기지에서 꺼냄'}"`}>＋10대${buy10 ? ` <span style="opacity:.75">${won(buy10 * K.price)}</span>` : ''}</button>`
+    + (ts.length ? `<button ${sm} data-setn="${r.no}:${Math.max(0, ts.length - 10)}" title="차량기지로 보냄">－${Math.min(10, ts.length)}대</button>` : '');
   h += `<div class="wsub">열차 ${ts.length}대</div>${upAllHtml(r, addBtn + add10)}`;
   for (const t of ts) h += `<div class="bus">${trainLabel(t)} · ${t.pax.length}/${S.tierOf(t).cap}명<div class="btns">${upBtn(t)}<button data-recall="${t.id}">회수</button></div></div>`;
   h += `<div class="btns" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px"><button data-del="${r.no}">🗑 노선 삭제</button></div>`;
@@ -839,7 +844,8 @@ function hidePanelForMap() { if (openPanelName) { panelBeforeMap = openPanelName
 function restorePanel() { if (panelBeforeMap) { openPanel(panelBeforeMap); panelBeforeMap = null; } }
 
 const foldedKinds = new Set(); // 노선 목록에서 접은 열차 종류
-const foldedDepot = new Set();  // 차량기지에서 접은 열차 종류
+const foldedDepot = new Set();
+const foldedTracks = new Set(); let foldedTracksInit = false; // 선로 탭에서 접은 나라  // 차량기지에서 접은 열차 종류
 // 열차 종류 전체(대기 + 운행 중) 등급 올리기 버튼. 운행 중 열차가 전철화 때문에 못 올라가면 건너뜀
 function kindTargets(k, L) { return [...G.depot, ...G.trains].filter(t => t.kind === k && t.lvl < L); }
 function kindUpCost(k, L) {
@@ -1027,11 +1033,16 @@ function trackGroup(l) {
 function renderTracks() {
   const order = new Map(lines.map((l, i) => [l, i]));
   const ls = [...lines].sort((a, b) => (S.ownedKm(b) > 0) - (S.ownedKm(a) > 0) || (S.openKm(b) > 0) - (S.openKm(a) > 0) || order.get(a) - order.get(b));
-  $('tracks').innerHTML = TRACK_GROUPS.map(([g, title]) => {
+  // 속도 감소(시간당 열차가 용량을 넘은 구간이 있는) 선로: 나라와 상관없이 맨 위에, 많이 넘은 순
+  const over = l => Math.max(0, ...l.edges.map(e => (S.edgeLoad.get(e.id) || 0) / S.edgeCap(e)));
+  const slow = ls.filter(l => S.ownedKm(l) > 0 && over(l) > 1).sort((a, b) => over(b) - over(a));
+  const slowHtml = slow.length ? `<div class="kindhead" style="border-color:#fca5a5;cursor:default"><span>⚠️ <b>속도 감소 중</b> <span class="muted">선로 ${slow.length}개 · 용량을 넘어 열차가 느려짐</span></span></div>` + slow.map(l => lineHtml(l, true)).join('') : '';
+  if (!foldedTracksInit) { foldedTracksInit = true; for (const [g] of TRACK_GROUPS) if (!ls.some(l => trackGroup(l) === g && S.ownedKm(l) > 0)) foldedTracks.add(g); } // 처음엔 가진 선로 없는 나라는 접어 둠
+  $('tracks').innerHTML = slowHtml + TRACK_GROUPS.map(([g, title]) => {
     const gl = ls.filter(l => trackGroup(l) === g);
     if (!gl.length) return '';
-    const own = gl.filter(l => S.ownedKm(l) > 0).length;
-    return `<h3>${title} <span class="muted" style="font-weight:normal">선로 ${gl.length}개${own ? ` · 보유 ${own}개` : ''}</span></h3>` + gl.map(l => lineHtml(l, true)).join('');
+    const own = gl.filter(l => S.ownedKm(l) > 0).length, shut = foldedTracks.has(g);
+    return `<div class="kindhead" data-tfold="${g}"><span>${shut ? '▸' : '▾'} <b>${title}</b> <span class="muted">선로 ${gl.length}개${own ? ` · 보유 ${own}개` : ''}</span></span></div>` + (shut ? '' : gl.map(l => lineHtml(l, true)).join(''));
   }).join('') + `<h3>🚧 건설 중·계획 노선 (추후 업데이트 예정)</h3>` + CFG.future.map(f =>
     `<div class="line" style="opacity:.75"><b>${esc(f.name)}</b> <span class="tag gray">${esc(f.state)}</span><br><span class="muted">${esc(f.where)}</span></div>`).join('');
 }
@@ -1204,7 +1215,9 @@ function renderTop() {
   const M = G.mon, mp = M.revenue - M.opCost - M.fixed - (M.upkeep || 0) - M.interest + M.pso + (M.rent || 0) + G.today.revenue - G.today.cost;
   $('todayStat').textContent = `오늘 ${fmt(G.today.pax)}명 · 이번 달 ${fmt(M.pax + G.today.pax)}명 · 이번 달 손익 ${won(mp)}`;
 }
-function refreshAll() { assignSlots(); renderPanel(); renderInfo(); renderBadges(); renderTop(); save(); }
+// 고르는 중인 드롭다운(배차 간격 등)이 있으면 그 창은 다시 그리지 않음 — 다시 그리면 열린 목록이 닫힘
+function selBusy(el) { const a = document.activeElement; return !!a && a.tagName === 'SELECT' && el.contains(a); }
+function refreshAll() { assignSlots(); renderPanel(); if (!selBusy($('infoCard'))) renderInfo(); renderBadges(); renderTop(); save(); }
 
 // ───────────────────────── 노선 그리기·수정 ─────────────────────────
 function setHint(t) { const h = $('hint'); h.innerHTML = t; h.style.display = t ? 'block' : 'none'; }
@@ -1722,6 +1735,7 @@ document.addEventListener('click', e => {
     refreshAll();
   }
   else if (d.setn) { const [no, want] = d.setn.split(':').map(Number); setTrainCount(findR(no), want); }
+  else if (d.hwbest) { const [no, m] = d.hwbest.split(':').map(Number); hwPick.set(no, m); renderInfo(); }
   else if (d.sethw) { const [no, want] = d.sethw.split(':').map(Number), r = findR(no); if (r.tt && !r.tt.auto) { r.tt = null; S.ttOf(r); } hwPick.delete(no); setTrainCount(r, want, true); }
   else if (d.buyst) { const st = stations[+d.buyst]; check(S.buyStation(st), `${st.name}역을 샀습니다`); }
   else if (d.buysec) { const sc = S.secById.get(d.buysec); check(S.buySection(sc), `${sc.line.name} ${sc.name} 선로를 샀습니다`); }
@@ -1735,6 +1749,10 @@ $('depot').addEventListener('click', e => {
   const h = e.target.closest('[data-dfold]'); if (!h) return;
   const k = h.dataset.dfold; foldedDepot.has(k) ? foldedDepot.delete(k) : foldedDepot.add(k); renderDepot();
 });
+$('tracks').addEventListener('click', e => {
+  const h = e.target.closest('[data-tfold]'); if (!h) return;
+  const g = h.dataset.tfold; foldedTracks.has(g) ? foldedTracks.delete(g) : foldedTracks.add(g); renderTracks();
+});
 $('routes').addEventListener('click', e => {
   const h = e.target.closest('[data-fold]'); if (!h) return;
   const k = h.dataset.fold; foldedKinds.has(k) ? foldedKinds.delete(k) : foldedKinds.add(k); renderRoutes();
@@ -1747,7 +1765,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.95'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.96'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
@@ -2018,7 +2036,7 @@ document.addEventListener('click', e => {
 let last = performance.now(), uiTimer = 0;
 const touchedAt = new WeakMap();
 for (const id of ['infoCard', 'panel']) $(id).addEventListener('pointerdown', () => touchedAt.set($(id), performance.now()), true);
-const busyEl = el => el.matches(':hover') || performance.now() - (touchedAt.get(el) || -1e9) < 2000;
+const busyEl = el => selBusy(el) || el.matches(':hover') || performance.now() - (touchedAt.get(el) || -1e9) < 2000;
 let skipping = false;
 function frame(now) {
   const dtReal = Math.min(0.1, (now - last) / 1000);
