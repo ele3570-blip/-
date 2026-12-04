@@ -922,12 +922,12 @@ function setTrainCount(r, want, hwMsg) {
   refreshAll();
 }
 function renderRoutes() {
-  $('newRouteBtns').innerHTML = Object.entries(CFG.kinds).map(([k, K]) => { const need = S.needTrain(k, 0);
+  countryRows($('newRouteBtns'), (k, K) => { const need = S.needTrain(k, 0);
     const d = { local: '일반선(모든 선로)', general: '일반선(누리로부터 전철화)', metro: '전철화 선로', ktx: S.level() < CFG.gate.hs ? `전철화 선로(고속선 Lv${CFG.gate.hs})` : '고속선·전철화 선로·해저터널',
       jp_local: '일본 재래선', jp_ltd: '일본 재래선(전철화)', shinkansen: '일본 신칸센 선로·해저터널',
       cn_local: '중국 선로(운임 쌈)', cn_hs: '중국 고속선·국경' }[k] || '';
     const noLic = CFG.license[K.country] && !G.licenses.has(K.country);
-    return `<button data-newroute="${k}" ${lvLocked(need) || noLic ? 'disabled' : ''}>${lvLocked(need) ? lockTag(need) : noLic ? '🔒 사업권' : K.icon} 새 ${K.name}<br><span class="muted">${d}</span></button>`; }).join('');
+    return `<button data-newroute="${k}" ${lvLocked(need) || noLic ? 'disabled' : ''}>${lvLocked(need) ? lockTag(need) : noLic ? '🔒 사업권' : K.icon} 새 ${K.name}<br><span class="muted">${d}</span></button>`; });
   // 열차 종류별로 묶음(일반 · 광역 · 고속). 머리줄을 누르면 접기/펴기
   const card = r => {
     const ts = S.routeTrains(r), p = (r.revToday || 0) - (r.costToday || 0);
@@ -966,6 +966,13 @@ function openTierTable() {
   $('modalBox').style.maxWidth = 'min(980px, 96vw)'; $('askNo').onclick = hideModal;
 }
 const BUY_COUNTRIES = [['kr', '🇰🇷', '한국'], ['jp', '🇯🇵', '일본'], ['cn', '🇨🇳', '중국']];
+// 열차 종류 버튼을 국가별로 한 줄씩(줄 앞에 국기). head: 맨 위 한 줄짜리 버튼(없으면 '')
+function countryRows(el, btn, head = '') {
+  const ks = Object.entries(CFG.kinds), cols = Math.max(...BUY_COUNTRIES.map(([c]) => ks.filter(([, K]) => K.country === c).length));
+  el.classList.add('cbtns'); el.style.gridTemplateColumns = `auto repeat(${cols}, minmax(0, 1fr))`;
+  el.innerHTML = head + BUY_COUNTRIES.map(([c, flag, name]) => { const row = ks.filter(([, K]) => K.country === c); if (!row.length) return '';
+    return `<div class="buyflag" title="${name}">${flag}</div>` + row.map(([k, K]) => btn(k, K)).join('') + '<span></span>'.repeat(cols - row.length); }).join('');
+}
 function renderDepot() {
   const sel = $('depotRoute');
   sel.innerHTML = '<option value="">(노선 선택)</option>' + Object.entries(CFG.kinds).map(([k, K]) => {
@@ -974,10 +981,7 @@ function renderDepot() {
   }).join('');
   // 열차 사기: 국가별로 한 줄(🇰🇷 · 🇯🇵 · 🇨🇳)
   const buyBtn = (k, K) => { const need = S.needTrain(k, 0), noLic = CFG.license[K.country] && !G.licenses.has(K.country); return `<button data-buy="${k}" ${G.money < K.price || lvLocked(need) || noLic ? 'disabled' : ''}>${lvLocked(need) ? lockTag(need) : noLic ? '🔒 사업권' : K.icon} ${K.levels[0].name}<br><b>${won(K.price)}</b><br><span class="muted">${K.levels[0].cars}량 ${K.levels[0].cap}명 · ${K.levels[0].vmax}km/h</span></button>`; };
-  const ks = Object.entries(CFG.kinds), cols = Math.max(...BUY_COUNTRIES.map(([c]) => ks.filter(([, K]) => K.country === c).length));
-  $('buyTrain').style.gridTemplateColumns = `auto repeat(${cols}, minmax(0, 1fr))`;
-  $('buyTrain').innerHTML = `<button data-tiers="1" style="grid-column:1/-1">📊 열차 등급표 (속도·정원·비용)</button>` + BUY_COUNTRIES.map(([c, flag, name]) => { const row = ks.filter(([, K]) => K.country === c); if (!row.length) return '';
-    return `<div class="buyflag" title="${name}">${flag}</div>` + row.map(([k, K]) => buyBtn(k, K)).join('') + '<span></span>'.repeat(cols - row.length); }).join('');
+  countryRows($('buyTrain'), buyBtn, `<button data-tiers="1" style="grid-column:1/-1">📊 열차 등급표 (속도·정원·비용)</button>`);
   const r = G.routes.find(x => x.no === depotRouteNo);
   const waitCard = t => {
     const L = CFG.kinds[t.kind].levels, nx = L[t.lvl + 1], tier = S.tierOf(t);
