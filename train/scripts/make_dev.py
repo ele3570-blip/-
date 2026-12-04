@@ -7,6 +7,7 @@ web = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 s = open(os.path.join(web, 'index.html'), encoding='utf-8').read()
 mark = '<script src="data.js"></script>'
 assert mark in s
+s = s.replace('%232563eb', '%23ea580c')  # 개발자용 아이콘은 주황
 s = s.replace(mark, '<script>window.RAIL_DEV = true; // 개발자용</script>\n' + mark, 1)
 open(os.path.join(web, 'dev.html'), 'w', encoding='utf-8').write(s)
 print('→ train/web/dev.html')
