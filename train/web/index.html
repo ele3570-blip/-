@@ -193,6 +193,14 @@
   .slot .btns button { padding: 6px 10px; }
   #home textarea, #modal textarea { width: 100%; min-height: 90px; font: 12px/1.4 monospace; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px; }
   .stops span.pass { color: var(--muted); border-style: dashed; }
+.cntbox{margin:6px 0}
+.cntrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cntrow .step{display:inline-flex;align-items:center;border:2px solid #2563eb;border-radius:8px;overflow:hidden}
+.cntrow .step button{border:0;border-radius:0;padding:4px 11px;font-weight:800;background:#eff6ff;color:#2563eb;margin:0}
+.cntrow .step input{width:52px;border:0;text-align:center;font:inherit;font-size:16px;font-weight:800;-moz-appearance:textfield;appearance:textfield;padding:3px 0}
+.cntrow .step input::-webkit-outer-spin-button,.cntrow .step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.cntprev{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:6px 9px;font-size:12.5px;margin-top:5px}
+.cntprev.warn{background:#fef2f2;border-color:#fecaca}.cntprev.gray{background:#f9fafb;border-color:#e5e7eb}
 </style>
 </head>
 <body>

@@ -664,19 +664,20 @@ function hwHtml(r) {
   const pick = hwPick.get(r.no) ?? (opts.find(o => o.n === n) || opts.find(o => !o.over && o.n >= n) || opts[opts.length - 1]).n;
   const o = opts.find(q => q.n === pick) || opts[opts.length - 1], d = o.n - n;
   const free = G.depot.filter(t => t.kind === r.kind && !S.canDispatch(t, r)).length, buyN = Math.max(0, d - free);
-  const pOf = m => est ? Math.round(est(m).p / f) : null;
+  const nMax = routeNMax(r), pOf = m => est ? Math.round((est(Math.min(m, nMax)).rev - est(m).cost) / f) : null; // 용량 초과분은 비용만
   // 하루 이익이 가장 큰 간격(선로 용량 안에서) — ⭐ 표시
   const best = est ? opts.filter(q => !q.over || q.n === n).reduce((a, q) => !a || pOf(q.n) > pOf(a.n) ? q : a, null) : null;
-  const lab = q => `${q === best ? '⭐ ' : ''}${hwTxt(q.h)}마다 · ${q.n}대${q.n === n ? ' (지금)' : ''}${est ? ` · 하루 ${pOf(q.n) >= 0 ? '+' : ''}${won(pOf(q.n))}` : ''}${q === best ? ' · 최고' : ''}${q.over ? ' · 🚫 선로 용량 부족' : ''}`;
+  const lab = q => `${q === best ? '⭐ ' : ''}${hwTxt(q.h)}마다 · ${q.n}대${q.n === n ? ' (지금)' : ''}${est ? ` · 하루 ${pOf(q.n) >= 0 ? '+' : ''}${won(pOf(q.n))}` : ''}${q === best ? ' · 최고' : ''}${q.over ? ' · ⚠️ 용량 초과(느려짐)' : ''}`;
   const manual = r.tt && !r.tt.auto;
   const act = d > 0 ? `＋ ${d}대 넣기${buyN ? ` (${buyN}대 구입 ${won(buyN * K.price)})` : ''}` : d < 0 ? `－ ${-d}대 빼기 (차량기지로)` : manual ? '자동 시간표로 맞추기' : '지금 이 간격입니다';
   return `<div style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin:6px 0">
     <div class="wsub" style="margin:0 0 4px">⏱ 배차 간격 맞추기</div>
-    <select data-hwsel="${r.no}" style="font:inherit;padding:4px;border:1px solid #d1d5db;border-radius:6px;width:100%">${opts.map(q => `<option value="${q.n}" ${q.n === o.n ? 'selected' : ''} ${q.over && q.n !== n ? 'disabled' : ''}>${lab(q)}</option>`).join('')}</select>
+    <select data-hwsel="${r.no}" style="font:inherit;padding:4px;border:1px solid #d1d5db;border-radius:6px;width:100%">${opts.map(q => `<option value="${q.n}" ${q.n === o.n ? 'selected' : ''} >${lab(q)}</option>`).join('')}</select>
     ${best ? `<div style="font-size:12px;margin-top:4px">⭐ 하루 이익이 가장 큰 간격: <b>${hwTxt(best.h)}마다 · ${best.n}대</b> (하루 ${pOf(best.n) >= 0 ? '+' : ''}${won(pOf(best.n))})${best.n === n ? ' — 지금 이 간격' : best.n !== o.n ? ` <button data-hwbest="${r.no}:${best.n}" style="padding:1px 7px;font-size:12px">이걸로 고르기</button>` : ''}</div>` : ''}
     <button ${d > 0 || d < 0 || manual ? 'class="primary"' : 'disabled'} data-sethw="${r.no}:${o.n}" style="margin-top:6px;width:100%" ${buyN && G.money < buyN * K.price ? 'disabled' : ''}>${act}</button>
+    ${o.over && o.n !== n ? `<div class="neg" style="font-size:12px;margin-top:4px">⚠️ 선로 용량 초과 — 넣을 수는 있지만 열차가 막혀 느려집니다(선로 레벨업 권장)</div>` : ''}
     ${manual ? '<div class="muted" style="font-size:12px">직접 짠 시간표는 자동 시간표(하루 종일 같은 간격)로 바뀝니다</div>' : ''}
-    <div class="muted" style="font-size:12px;margin-top:4px">${est ? `예상 이익은 ${x.from} 기록으로 어림한 값입니다. ` : '열차를 넣고 하루쯤 달리면 간격마다 예상 하루 이익이 보입니다. '}열차를 늘리면 배차가 짧아져 승객이 늘지만 점점 덜 늘고(손님 수에 한계), 열차 한 대 비용은 그대로라 어느 대수부터 이익이 줄어듭니다. 🚫 간격은 선로 용량(시간당 열차 수)이 모자라 낼 수 없습니다 — 선로 레벨업으로 용량을 늘리세요</div></div>`;
+    <div class="muted" style="font-size:12px;margin-top:4px">${est ? `예상 이익은 ${x.from} 기록으로 어림한 값입니다. ` : '열차를 넣고 하루쯤 달리면 간격마다 예상 하루 이익이 보입니다. '}열차를 늘리면 배차가 짧아져 승객이 늘지만 점점 덜 늘고(손님 수에 한계), 열차 한 대 비용은 그대로라 어느 대수부터 이익이 줄어듭니다. ⚠️ 간격은 선로 용량(시간당 열차 수)을 넘어 열차가 막혀 느려집니다 — 선로 레벨업으로 용량을 늘리세요</div></div>`;
 }
 function trackTags(r) {
   const has = new Set(); for (const leg of r.legs) for (const e of leg.edges) has.add(trackType(e));
@@ -724,12 +725,7 @@ function routeHtml(r) {
   // 열차 추가 버튼은 등급 올리기 버튼과 같은 줄에
   const cand = G.depot.filter(t => t.kind === r.kind);
   const addBtn = cand.length ? `<button class="primary" data-add="${r.no}">＋ 열차 추가 <span style="opacity:.8">차량기지 ${cand.length}대</span></button>` : `<button class="primary" data-buyadd="${r.no}" ${G.money < K.price ? 'disabled' : ''}>＋ 열차 추가 <span style="opacity:.8">${won(K.price)}</span></button>`;
-  // ＋10대: 차량기지에 있는 같은 종류 열차를 먼저 쓰고 모자라면 삼
-  const free10 = G.depot.filter(t => t.kind === r.kind && !S.canDispatch(t, r)).length, buy10 = Math.max(0, 10 - free10);
-  const sm = 'style="padding:3px 8px;font-size:12px"'; // ±10대는 작게
-  const add10 = `<button ${sm} data-setn="${r.no}:${ts.length + 10}" ${buy10 && G.money < buy10 * K.price ? `disabled title="돈이 ${won(buy10 * K.price - G.money)} 모자랍니다"` : `title="${buy10 ? `${buy10}대 구입 ${won(buy10 * K.price)}` : '차량기지에서 꺼냄'}"`}>＋10대${buy10 ? ` <span style="opacity:.75">${won(buy10 * K.price)}</span>` : ''}</button>`
-    + (ts.length ? `<button ${sm} data-setn="${r.no}:${Math.max(0, ts.length - 10)}" title="차량기지로 보냄">－${Math.min(10, ts.length)}대</button>` : '');
-  h += `<div class="wsub">열차 ${ts.length}대</div>${upAllHtml(r, addBtn + add10)}`;
+  h += `<div class="wsub">열차 ${ts.length}대</div>${upAllHtml(r, addBtn)}${cntHtml(r)}`;
   for (const t of ts) h += `<div class="bus">${trainLabel(t)} · ${t.pax.length}/${S.tierOf(t).cap}명<div class="btns">${upBtn(t)}<button data-recall="${t.id}">회수</button></div></div>`;
   h += `<div class="btns" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px"><button data-del="${r.no}">🗑 노선 삭제</button></div>`;
   return h;
@@ -869,6 +865,40 @@ function kindUpHtml(k) {
   return out.length ? `<div class="btns" style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0">${out.join('')}</div>` : '';
 }
 // 노선 열차 수를 want 대로: 남으면 차량기지로, 모자라면 차량기지에서 꺼내고 없으면 삼
+// 선로 용량 안에서 이 노선이 제 속도로 굴릴 수 있는 최대 대수
+function routeNMax(r) { return Math.max(1, Math.floor(S.routeRoom(r) * S.cycleMinutes(r) / 120)); }
+// 열차 [－ N ＋]대로 맞추기: 원하는 전체 대수를 넣으면 미리보기(구입비·배차·예상 이익·선로 용량)를 보고 한 번에 넣고 뺌
+const cntPick = new Map(); // 노선 번호 → 입력 중인 대수(다시 그려져도 유지)
+function cntPrevHtml(r, want) {
+  const n = S.routeTrains(r).length, K = CFG.kinds[r.kind], d = want - n;
+  if (!Number.isFinite(want) || want < 0) return { html: '<div class="cntprev">0 이상 숫자를 넣으세요</div>', ok: false };
+  if (!d) return { html: `<div class="cntprev" style="background:#f9fafb;border-color:#e5e7eb">지금 ${n}대${n ? ` · 배차 ${hwTxt(S.headway(r))}마다` : ''} — 숫자를 바꾸면 미리 보여 줘요</div>`, ok: false };
+  const free = G.depot.filter(t => t.kind === r.kind && !S.canDispatch(t, r)).length, buyN = Math.max(0, d - free), cost = buyN * K.price;
+  // 선로 용량을 넘으면 열차가 막혀 느려져서, 실제로는 용량만큼(nMax대)만 다니는 것과 비슷. 비용은 넣은 대수만큼
+  const nMax = routeNMax(r), over = want > nMax, eff = Math.min(want, nMax);
+  const hwNow = n ? hwTxt(S.headway(r)) : '없음', hwNew = want ? `${over ? '약 ' : ''}${hwTxt(S.autoHw(r, eff))}` : '없음';
+  const x = n ? S.routeDiag(r) : null, f = x?.dayFrac || 1, p = x?.est && want ? Math.round((x.est(eff).rev - x.est(want).cost) / f) : null;
+  const poor = cost > G.money;
+  let t = d > 0 ? `＋${d}대 = ${Math.min(d, free) ? `차량기지 ${Math.min(d, free)}대` : ''}${Math.min(d, free) && buyN ? ' + ' : ''}${buyN ? `<b>${buyN}대 구입 ${won(cost)}</b>` : ''}` : `－${-d}대 → 차량기지로 보냄`;
+  t += `<br>배차 ${hwNow} → <b>${hwNew}</b>${want ? '마다' : ''}${p != null ? ` · 예상 하루 ${p >= 0 ? '+' : ''}${won(p)}` : ''}`;
+  if (over) t += `<br><span class="neg">⚠️ 선로 용량 초과 — 이 선로는 이 노선에 약 ${nMax}대까지. 넣을 수는 있지만 막혀서 느려져, 그 이상은 배차가 안 줄고 비용만 늘어요(선로 레벨업 권장)</span>`;
+  if (poor) t += `<br><span class="neg">돈이 ${won(cost - G.money)} 모자랍니다</span>`;
+  return { html: `<div class="cntprev${over || poor ? ' warn' : d < 0 ? ' gray' : ''}">${t}</div>`, ok: !poor };
+}
+function cntHtml(r) {
+  if (!S.routeOpen(r)) return '';
+  const n = S.routeTrains(r).length, want = cntPick.get(r.no) ?? n, pv = cntPrevHtml(r, want);
+  return `<div class="cntbox" data-cntbox="${r.no}"><div class="cntrow"><span>열차</span><span class="step"><button data-cntstep="${r.no}:-1">－</button><input type="number" inputmode="numeric" min="0" max="300" data-cntin="${r.no}" value="${want}"><button data-cntstep="${r.no}:1">＋</button></span><span>대로</span><button class="primary" data-cntgo="${r.no}" ${pv.ok ? '' : 'disabled'}>맞추기</button></div><div data-cntprev="${r.no}">${pv.html}</div></div>`;
+}
+function cntUpdate(no) { // 입력칸·미리보기만 바꿈(창 전체를 다시 그리면 키패드가 닫힘)
+  const r = G.routes.find(x => x.no === no); if (!r) return;
+  const box = document.querySelector(`[data-cntbox="${no}"]`); if (!box) return;
+  const want = cntPick.get(no) ?? S.routeTrains(r).length, pv = cntPrevHtml(r, want);
+  const inp = box.querySelector('input'); if (document.activeElement !== inp) inp.value = want;
+  box.querySelector('[data-cntprev]').innerHTML = pv.html; box.querySelector('[data-cntgo]').disabled = !pv.ok;
+}
+document.addEventListener('keydown', e => { const v = e.target.dataset?.cntin; if (v && e.key === 'Enter') { e.target.blur(); document.querySelector(`[data-cntgo="${v}"]`)?.click(); } });
+document.addEventListener('input', e => { const v = e.target.dataset?.cntin; if (v) { const k = Math.min(300, Math.max(0, Math.floor(+e.target.value))); cntPick.set(+v, e.target.value === '' ? NaN : k); cntUpdate(+v); } });
 function setTrainCount(r, want, hwMsg) {
   let ts = S.routeTrains(r), bought = 0, short = false;
   while (ts.length > want) { S.recall(ts[ts.length - 1]); ts = S.routeTrains(r); }
@@ -1216,7 +1246,7 @@ function renderTop() {
   $('todayStat').textContent = `오늘 ${fmt(G.today.pax)}명 · 이번 달 ${fmt(M.pax + G.today.pax)}명 · 이번 달 손익 ${won(mp)}`;
 }
 // 고르는 중인 드롭다운(배차 간격 등)이 있으면 그 창은 다시 그리지 않음 — 다시 그리면 열린 목록이 닫힘
-function selBusy(el) { const a = document.activeElement; return !!a && a.tagName === 'SELECT' && el.contains(a); }
+function selBusy(el) { const a = document.activeElement; return !!a && (a.tagName === 'SELECT' || a.tagName === 'INPUT') && el.contains(a); }
 function refreshAll() { assignSlots(); renderPanel(); if (!selBusy($('infoCard'))) renderInfo(); renderBadges(); renderTop(); save(); }
 
 // ───────────────────────── 노선 그리기·수정 ─────────────────────────
@@ -1734,6 +1764,8 @@ document.addEventListener('click', e => {
     if (err) toast(err); else toast(`${S.routeTitle(r)}: ${CFG.kinds[r.kind].levels[L].name}(으)로 올렸습니다`, '#15803d');
     refreshAll();
   }
+  else if (d.cntstep) { const [no, st] = d.cntstep.split(':').map(Number), r = findR(no), cur = cntPick.get(no); cntPick.set(no, Math.max(0, Math.min(300, (Number.isFinite(cur) ? cur : S.routeTrains(r).length) + st))); cntUpdate(no); }
+  else if (d.cntgo) { const no = +d.cntgo, want = cntPick.get(no); cntPick.delete(no); if (Number.isFinite(want)) setTrainCount(findR(no), want, true); else renderInfo(); }
   else if (d.setn) { const [no, want] = d.setn.split(':').map(Number); setTrainCount(findR(no), want); }
   else if (d.hwbest) { const [no, m] = d.hwbest.split(':').map(Number); hwPick.set(no, m); renderInfo(); }
   else if (d.sethw) { const [no, want] = d.sethw.split(':').map(Number), r = findR(no); if (r.tt && !r.tt.auto) { r.tt = null; S.ttOf(r); } hwPick.delete(no); setTrainCount(r, want, true); }
@@ -1765,7 +1797,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.97'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.98'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });

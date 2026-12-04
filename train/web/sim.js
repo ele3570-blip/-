@@ -460,6 +460,13 @@ const ttOf = r => (r.tt && r.tt.auto && r.tt.first === CFG.tt.first && r.tt.last
 function oneWayMin(r, tier = refTier(r)) { let m = 0; for (const l of r.legs) m += legMinutes(l, tier); return m + CFG.dwellBase * Math.max(0, r.stops.length - 2); }
 // 자동 배차 간격: 가진 열차로 결행 없이 돌 수 있는 깔끔한 간격. 아주 긴 노선이면 4시간보다 길게(30분 단위로 올림)
 function autoHw(r, n) { const raw = 2 * (oneWayMin(r) + CFG.tt.turnMin) / Math.max(1, n); return NICE_HW.find(x => x >= raw - 0.01) || Math.ceil(raw / 30) * 30; }
+// 이 노선이 쓸 수 있는 선로 용량(양방향 시간당 대수): 다른 노선 열차가 쓰는 만큼을 뺀 가장 좁은 구간
+function routeRoom(r) {
+  const cur = routeTrains(r).length, C = cycleMinutes(r);
+  let room = Infinity;
+  for (const leg of r.legs) for (const e of leg.edges) room = Math.min(room, edgeCap(e) - Math.max(0, (edgeLoad.get(e.id) || 0) - 2 * cur * 60 / C));
+  return room;
+}
 // 배차 간격(자동 시간표)마다 필요한 열차 수: 간격이 h분 이하가 되는 가장 적은 대수
 function hwOptions(r) {
   const cyc = 2 * (oneWayMin(r) + CFG.tt.turnMin), out = [], seen = new Set();
@@ -467,10 +474,8 @@ function hwOptions(r) {
     const n = Math.max(1, Math.ceil(cyc / (h + 0.01) - 1e-9)), hh = autoHw(r, n);
     if (seen.has(n) || hh > h) continue; seen.add(n); out.push({ h: hh, n });
   }
-  // 선로 용량: 이 간격이면 양방향 시간당 120/h 대. 다른 노선 열차를 뺀 남은 용량보다 많으면 못 냄(넣어도 막혀서 느려짐)
-  const cur = routeTrains(r).length, C = cycleMinutes(r);
-  let room = Infinity;
-  for (const leg of r.legs) for (const e of leg.edges) room = Math.min(room, edgeCap(e) - Math.max(0, (edgeLoad.get(e.id) || 0) - 2 * cur * 60 / C));
+  // 선로 용량: 이 간격이면 양방향 시간당 120/h 대. 남은 용량보다 많으면 막혀서 느려짐(over)
+  const room = routeRoom(r);
   for (const o of out) o.over = 120 / o.h > room + 0.01;
   return out.sort((a, b) => a.h - b.h);
 }
@@ -1699,7 +1704,7 @@ function setupNewGame() {
   rebuildNetwork();
 }
 
-root.SIM = { sGrade, trackUpPlan, hwOptions, buyableSecs, legacySecs, lineRoutes, lineLoad, edgeRoutes, slotBase, slotMax, slotErr, lineLv, lvGateOf, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
+root.SIM = { sGrade, trackUpPlan, hwOptions, routeRoom, buyableSecs, legacySecs, lineRoutes, lineLoad, edgeRoutes, slotBase, slotMax, slotErr, lineLv, lvGateOf, commuteDemand, stationCommute, commutePotential, devCap, stSize, isHub, devLvl, devMul, devCost, devBlock, developStation, rentPerDay, licenseOf, licenseBlock, buyLicense, priceMul, infMul, workCost, upkeepPerDay, levelGap, tunnelBlock, startTunnel, tunnelLine, ttNeed, recommendTT, TT_BANDS, NICE_HW, ttOf, depsOf, planTrains, oneWayMin, autoHw, ttBuild, layoutAll, respaceRoute, spacingRatio, get commuteTable() { return commuteTable; }, CFG, D, G, level, levelOf, levelNeed, needTrain, lvErr, resetGame, routeDiag, upgradeBlock, dateOf, isMonthEnd, monthReport, startMonth, assetValue, creditGrade, loanLimit, canBorrow, borrow, repay, stations, byName, lines, edges, adj, sections, secById, edgeOwned, stOwned, secOwned, stationPrice, buyStation,
   sectionPrice, buySection, missingSections, buySections, ownedKm, regionName, toKm, distKm, isOpen, lineElec, lineDbl, lineVmax, edgeOpen, edgeCap,
   kindOf, tierOf, needsElec, edgeAllowed, findPath, buildLegs, addRoute, routeTitle, routeKm, routeHasNonElec, routeOpen, routeTrains,
   legMinutes, edgeSpeed, cycleMinutes, headway, rideMinutes, rideKm, rebuildNetwork, planFrom, hourShare, peakAt, tick, satPct, closeDay, startNextDay,
