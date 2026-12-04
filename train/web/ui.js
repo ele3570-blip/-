@@ -956,13 +956,19 @@ function openTierTable() {
     <button class="primary" id="askNo" style="width:100%;margin-top:10px">닫기</button>`);
   $('modalBox').style.maxWidth = 'min(980px, 96vw)'; $('askNo').onclick = hideModal;
 }
+const BUY_COUNTRIES = [['kr', '🇰🇷', '한국'], ['jp', '🇯🇵', '일본'], ['cn', '🇨🇳', '중국']];
 function renderDepot() {
   const sel = $('depotRoute');
   sel.innerHTML = '<option value="">(노선 선택)</option>' + Object.entries(CFG.kinds).map(([k, K]) => {
     const rs = G.routes.filter(r => r.kind === k);
     return rs.length ? `<optgroup label="${K.icon} ${K.name}">${rs.map(r => `<option value="${r.no}" ${r.no === depotRouteNo ? 'selected' : ''}>${esc(S.routeTitle(r))}</option>`).join('')}</optgroup>` : '';
   }).join('');
-  $('buyTrain').innerHTML = `<button data-tiers="1" style="grid-column:1/-1">📊 열차 등급표 (속도·정원·비용)</button>` + Object.entries(CFG.kinds).map(([k, K]) => { const need = S.needTrain(k, 0), noLic = CFG.license[K.country] && !G.licenses.has(K.country); return `<button data-buy="${k}" ${G.money < K.price || lvLocked(need) || noLic ? 'disabled' : ''}>${lvLocked(need) ? lockTag(need) : noLic ? '🔒 사업권' : K.icon} ${K.levels[0].name}<br><b>${won(K.price)}</b><br><span class="muted">${K.levels[0].cars}량 ${K.levels[0].cap}명 · ${K.levels[0].vmax}km/h</span></button>`; }).join('');
+  // 열차 사기: 국가별로 한 줄(🇰🇷 · 🇯🇵 · 🇨🇳)
+  const buyBtn = (k, K) => { const need = S.needTrain(k, 0), noLic = CFG.license[K.country] && !G.licenses.has(K.country); return `<button data-buy="${k}" ${G.money < K.price || lvLocked(need) || noLic ? 'disabled' : ''}>${lvLocked(need) ? lockTag(need) : noLic ? '🔒 사업권' : K.icon} ${K.levels[0].name}<br><b>${won(K.price)}</b><br><span class="muted">${K.levels[0].cars}량 ${K.levels[0].cap}명 · ${K.levels[0].vmax}km/h</span></button>`; };
+  const ks = Object.entries(CFG.kinds), cols = Math.max(...BUY_COUNTRIES.map(([c]) => ks.filter(([, K]) => K.country === c).length));
+  $('buyTrain').style.gridTemplateColumns = `auto repeat(${cols}, minmax(0, 1fr))`;
+  $('buyTrain').innerHTML = `<button data-tiers="1" style="grid-column:1/-1">📊 열차 등급표 (속도·정원·비용)</button>` + BUY_COUNTRIES.map(([c, flag, name]) => { const row = ks.filter(([, K]) => K.country === c); if (!row.length) return '';
+    return `<div class="buyflag" title="${name}">${flag}</div>` + row.map(([k, K]) => buyBtn(k, K)).join('') + '<span></span>'.repeat(cols - row.length); }).join('');
   const r = G.routes.find(x => x.no === depotRouteNo);
   const waitCard = t => {
     const L = CFG.kinds[t.kind].levels, nx = L[t.lvl + 1], tier = S.tierOf(t);
@@ -1797,7 +1803,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.98'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '0.99'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
