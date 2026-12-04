@@ -809,7 +809,16 @@ function regionHtml(id) {
   h += `<div class="wbox"><div class="wsub">큰 역</div>${ss.slice(0, 6).map(s => `<div class="wrow"><span class="wlab">${esc(s.name)}${open && !S.stOwned(s) ? ` <span class="muted">${won(S.stationPrice(s))}</span>` : ''}</span><span class="wbar"><i style="width:${s.on / ss[0].on * 100}%;background:${REGION_INK[id] || '#6366f1'}"></i></span><span class="wnum">${fmt(s.on)}명</span></div>`).join('')}</div>`;
   return h;
 }
+// 정보창 스크롤: 다른 것을 새로 열면 맨 위부터, 같은 것을 다시 그릴 때는 보던 자리 그대로
+let infoKey = null;
+const selKey = v => v && `${v.type}:${v.r?.no ?? v.t?.id ?? v.s?.id ?? v.l?.id ?? v.e?.id ?? v.id ?? ''}`;
 function renderInfo() {
+  const card = $('infoCard'), box = $('info'), key = selKey(selected), keep = key === infoKey ? box.scrollTop : 0;
+  infoKey = key;
+  renderInfoBody();
+  box.scrollTop = keep;
+}
+function renderInfoBody() {
   const card = $('infoCard');
   if (!selected) { card.hidden = true; return; }
   card.hidden = false;
@@ -1803,7 +1812,7 @@ function focusRoute(r) { fitStations(r.stops.map(id => stations[id])); }
 
 // 속도: 보통 2·5·10배. 개발자용(window.RAIL_DEV, dev.html)은 30·100배와 '이번 달 마무리'
 const DEV = !!window.RAIL_DEV;
-const APP_VERSION = '0.99'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
+const APP_VERSION = '1.00'; // 앱 versionName 과 같게(빌드할 때 함께 올림)
 $('homeVer').textContent = `버전 v${APP_VERSION}${DEV ? ' · 개발자용' : ''}`;
 const SPEEDS = DEV ? [0, 30, 100] : [0, 2, 5, 10];
 SPEEDS.forEach((v, i) => { if (i) { $('sp' + i).textContent = `${v}x`; $('sp' + i).title = `${v}배속`; } });
@@ -2073,7 +2082,7 @@ document.addEventListener('click', e => {
 // ───────────────────────── 루프 ─────────────────────────
 let last = performance.now(), uiTimer = 0;
 const touchedAt = new WeakMap();
-for (const id of ['infoCard', 'panel']) $(id).addEventListener('pointerdown', () => touchedAt.set($(id), performance.now()), true);
+for (const id of ['infoCard', 'panel']) for (const ev of ['pointerdown', 'scroll', 'wheel', 'touchmove']) $(id).addEventListener(ev, () => touchedAt.set($(id), performance.now()), { capture: true, passive: true }); // 스크롤하는 동안엔 다시 그리지 않음
 const busyEl = el => selBusy(el) || el.matches(':hover') || performance.now() - (touchedAt.get(el) || -1e9) < 2000;
 let skipping = false;
 function frame(now) {
