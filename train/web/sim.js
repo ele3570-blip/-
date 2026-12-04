@@ -1329,6 +1329,9 @@ function buyStation(s, free = false) {
   G.money -= c; G.today.bought += c; G.ownedSt.add(s.id);
   return {};
 }
+// 지운 선로(산 구간은 저장을 불러올 때 값을 돌려줌): 실제 선로 길이·성질로 정확히 계산
+const REMOVED_LINES = { namhae: { id: 'namhae', kind: 'conv', elec: true, dbl: false, vmax: 150 } }; // v1.02 남해선(목포–보성)
+const REMOVED_SEC_KM = { 'namhae|69|231': 80.1 };
 function sectionPrice(sec) {
   const l = sec.line, u = G.lineUp[l.id] || {};
   let per = CFG.secPerKm[l.kind];
@@ -1627,8 +1630,8 @@ function deserialize(s) {
       const i = stops.indexOf(+a), j = stops.indexOf(+b);
       if (i >= 0 && j >= 0) return L.sections.slice(Math.min(i, j), Math.max(i, j)).map(sc => sc.id);
       const A = stations[a], B = stations[b];
-      if (A && B) { const line = lines.find(l => l.id === lid) || { id: lid, kind: 'conv', elec: true, dbl: true };
-        G.money += sectionPrice({ line, km: distKm(A, B) * 1.15, region: (A.was?.region || A.region) || (B.was?.region || B.region) }); }
+      if (A && B) { const line = lines.find(l => l.id === lid) || REMOVED_LINES[lid] || { id: lid, kind: 'conv', elec: true, dbl: true };
+        G.money += sectionPrice({ line, km: REMOVED_SEC_KM[id] || REMOVED_SEC_KM[`${lid}|${b}|${a}`] || distKm(A, B) * 1.15, region: (A.was?.region || A.region) || (B.was?.region || B.region) }); }
       return [];
     })); }
   // 합친 선로(v0.74: 동해선(부산~포항)+동해선(포항~삼척) → 동해선): 산 선로·개량을 새 선로 id로(개량은 둘 중 높은 쪽)

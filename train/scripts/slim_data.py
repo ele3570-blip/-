@@ -8,7 +8,7 @@
 """
 import math, re
 
-REMOVE_LINES = {'gyooe', 'seohae', 'gyeongbuk'}  # 교외선, 서해선, 경북선(v0.83)
+REMOVE_LINES = {'gyooe', 'seohae', 'gyeongbuk', 'namhae'}  # 교외선, 서해선, 경북선(v0.83), 남해선 임성리–보성(v1.02)
 RAISE_ON = {'보성': 200}            # 남길 갈림역은 소형역(승차 200명)으로
 SMALL_ON = 200
 MERGE_KM = 5.0
