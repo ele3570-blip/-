@@ -74,32 +74,48 @@ function newGame() {
   G = { v: 1, coins: CC.startCoins, score: 0, t: 0, delivered: 0, gaveUp: 0, earned: 0, owned: new Set(), open: new Set(), routes: [], nextId: 1, awards: new Set(), stars: 0, speed: 1 };
   G.waiting = new Map(); G.trains = []; rebuild(); return G;
 }
-// 두 역 사이 가장 짧은 길(선로가 있든 없든)
-function path(a, b) {
+// 두 역 사이 가장 짧은 길. owned: 산 선로만
+function path(a, b, owned) {
   const dist = new Map([[a, 0]]), prev = new Map(), done = new Set();
   while (true) {
     let u = null, du = Infinity; for (const [k, v] of dist) if (!done.has(k) && v < du) { u = k; du = v; }
     if (u == null) return null; if (u === b) break; done.add(u);
-    for (const e of adj.get(u)) { const v = e.a === u ? e.b : e.a, nd = du + e.km; if (nd < (dist.get(v) ?? Infinity)) { dist.set(v, nd); prev.set(v, u); } }
+    for (const e of adj.get(u)) { if (owned && !G.owned.has(e.key)) continue; const v = e.a === u ? e.b : e.a, nd = du + e.km; if (nd < (dist.get(v) ?? Infinity)) { dist.set(v, nd); prev.set(v, u); } }
   }
   const out = [b]; while (out[0] !== a) out.unshift(prev.get(out[0])); return out;
 }
-// 노선 계획: 고른 역들을 차례로 길로 잇고(중간 역도 정차), 새로 사야 할 선로·역과 값
+// 역·선로는 하나씩 눌러서 삼
+const stPrice = i => CC.stCost[stations[i].g];
+const trackPrice = key => Math.ceil(edgeByKey.get(key).km / CC.kmPerCoin);
+function buyStation(i) {
+  if (G.open.has(i)) return { err: '이미 산 역입니다' }; const c = stPrice(i);
+  if (G.coins < c) return { err: `코인이 ${c - G.coins}🪙 모자랍니다` }; G.coins -= c; G.open.add(i); return { cost: c };
+}
+function buyTrack(key) {
+  if (G.owned.has(key)) return { err: '이미 산 선로입니다' }; const c = trackPrice(key);
+  if (G.coins < c) return { err: `코인이 ${c - G.coins}🪙 모자랍니다` }; G.coins -= c; G.owned.add(key); return { cost: c };
+}
+// 노선 계획: 고른(산) 역들을 산 선로로 차례로 잇고(중간 역도 정차). 노선은 첫 열차 값만
 function plan(picks) {
-  if (picks.length < 1) return { stops: [], km: 0, newKm: 0, cost: 0, ok: false };
+  if (picks.length < 1) return { stops: [], km: 0, cost: CC.trainCost, ok: false };
+  if (picks.some(i => !G.open.has(i))) return { err: '산 역만 고를 수 있습니다(역을 눌러 사세요)' };
   let stops = [picks[0]];
-  for (let k = 1; k < picks.length; k++) { const p = path(picks[k - 1], picks[k]); if (!p) return { err: '이을 수 없는 역입니다' }; stops = stops.concat(p.slice(1)); }
+  for (let k = 1; k < picks.length; k++) {
+    const p = path(picks[k - 1], picks[k], true);
+    if (!p) return { err: `${stations[picks[k - 1]].name}–${stations[picks[k]].name} 사이에 산 선로가 없습니다(선로를 눌러 사세요)`, stops };
+    stops = stops.concat(p.slice(1));
+  }
   if (new Set(stops).size !== stops.length) return { err: '같은 역을 두 번 지날 수 없습니다', stops };
-  let km = 0, newKm = 0, trackCost = 0; const newEdges = [];
-  for (let k = 1; k < stops.length; k++) { const e = edgeByKey.get(ek(stops[k - 1], stops[k])); km += e.km; if (!G.owned.has(e.key)) { newKm += e.km; newEdges.push(e.key); trackCost += Math.ceil(e.km / CC.kmPerCoin); } }
-  const newSt = stops.filter(i => !G.open.has(i)), stCost = newSt.reduce((a, i) => a + CC.stCost[stations[i].g], 0);
-  const cost = trackCost + stCost + CC.trainCost;
-  return { stops, km, newKm, newEdges, trackCost, newSt, stCost, cost, ok: stops.length >= 2 && cost <= G.coins };
+  const bad = stops.filter(i => !G.open.has(i));
+  if (bad.length) return { err: `지나는 역 ${bad.map(i => stations[i].name).join(', ')}을(를) 먼저 사세요`, stops };
+  let km = 0; for (let k = 1; k < stops.length; k++) km += edgeByKey.get(ek(stops[k - 1], stops[k])).km;
+  const cost = CC.trainCost;
+  return { stops, km, cost, ok: stops.length >= 2 && cost <= G.coins };
 }
 function addRoute(picks) {
   const p = plan(picks); if (p.err) return { err: p.err }; if (p.stops.length < 2) return { err: '역을 두 개 이상 고르세요' };
   if (p.cost > G.coins) return { err: `코인이 ${p.cost - G.coins}🪙 모자랍니다` };
-  G.coins -= p.cost; p.newEdges.forEach(k => G.owned.add(k)); p.newSt.forEach(i => G.open.add(i));
+  G.coins -= p.cost;
   const used = new Set(G.routes.map(r => r.color));
   const r = { id: G.nextId++, color: CC.colors.find(c => !used.has(c)) || CC.colors[G.routes.length % CC.colors.length], stops: p.stops, capLv: 0, spdLv: 0, carried: 0, earned: 0 };
   G.routes.push(r); addTrain(r, true); rebuild(); return { r, p };
@@ -254,7 +270,7 @@ function deserialize(txt) {
   rebuild(); return G;
 }
 
-root.CL = { fareOf, CC, stations, edges, edgeByKey, ek, distKm, get G() { return G; }, newGame, plan, addRoute, addTrain, removeTrain, deleteRoute, upgrade, routeTrains, routeKm, trainPrice, tick, minAt, connected, serialize, deserialize, KEY, giveRate, starOk, allS, RN,
+root.CL = { path, stPrice, trackPrice, buyStation, buyTrack, adj, fareOf, CC, stations, edges, edgeByKey, ek, distKm, get G() { return G; }, newGame, plan, addRoute, addTrain, removeTrain, deleteRoute, upgrade, routeTrains, routeKm, trainPrice, tick, minAt, connected, serialize, deserialize, KEY, giveRate, starOk, allS, RN,
   set onEvent(f) { onEvent = f; }, get spawn() { return spawn; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -291,43 +307,58 @@ const sx = lon => (px(lon) - cam.x) * cam.z + W / 2, sy = lat => (py(lat) - cam.
 function resize() { DPR = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * DPR; cv.height = H * DPR; }
 const KR_REG = (D.regions || []).filter(r => !/^(jp_|cn_)/.test(r.id) && r.id !== 'jp_tunnel');
 function ring(rg) { ctx.beginPath(); rg.forEach(([lo, la], i) => i ? ctx.lineTo(sx(lo), sy(la)) : ctx.moveTo(sx(lo), sy(la))); ctx.closePath(); }
+// 선로 모양: 가로·세로·45° 대각선만(지하철 노선도처럼). 큰 역(a) 쪽에서 대각선으로 나가 꺾여 가로/세로로 들어감
+const W0 = s => [px(s.lon), py(s.lat)];
+const edgeW = new Map(edges.map(e => { const A = W0(stations[e.a]), B = W0(stations[e.b]), dx = B[0] - A[0], dy = B[1] - A[1], d = Math.min(Math.abs(dx), Math.abs(dy));
+  const M = [A[0] + Math.sign(dx) * d, A[1] + Math.sign(dy) * d], same = (P, Q) => Math.hypot(P[0] - Q[0], P[1] - Q[1]) < 1e-6;
+  return [e.key, same(M, A) || same(M, B) ? [A, B] : [A, M, B]]; }));
+const toS = P => [(P[0] - cam.x) * cam.z + W / 2, (P[1] - cam.y) * cam.z + H / 2];
+function edgePts(e, from) { const w = edgeW.get(e.key).map(toS); return from === e.b ? w.reverse() : w; } // from 역에서 출발하는 화면 좌표
+function offsetPts(pts, o) { // 나란히 그리기: 꺾인 곳은 두 방향의 가운데로 밀기
+  if (!o) return pts; const n = [];
+  for (let i = 0; i < pts.length - 1; i++) { const dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1], L = Math.hypot(dx, dy) || 1; n.push([-dy / L, dx / L]); }
+  return pts.map((P, i) => { const a = n[Math.max(0, i - 1)], b = n[Math.min(n.length - 1, i)]; let mx = a[0] + b[0], my = a[1] + b[1]; const L = Math.hypot(mx, my) || 1; mx /= L; my /= L; const k = o / Math.max(0.5, mx * b[0] + my * b[1]); return [P[0] + mx * k, P[1] + my * k]; });
+}
+function polyAt(pts, u) { // 선 위 u(0~1) 위치와 방향
+  let tot = 0; const L = []; for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); L.push(l); tot += l; }
+  let d = u * tot; for (let i = 0; i < L.length; i++) { if (d <= L[i] || i === L.length - 1) { const f = L[i] ? Math.min(1, d / L[i]) : 0, A = pts[i], B = pts[i + 1]; return [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, Math.atan2(B[1] - A[1], B[0] - A[0])]; } d -= L[i]; }
+  return [pts[0][0], pts[0][1], 0];
+}
+function strokePts(pts) { ctx.beginPath(); pts.forEach((P, i) => i ? ctx.lineTo(P[0], P[1]) : ctx.moveTo(P[0], P[1])); ctx.stroke(); }
+let routeUse = new Map();
+const routeOff = (r, a, b) => { const l = routeUse.get(CL.ek(a, b)) || [r], i = l.indexOf(r); return (i - (l.length - 1) / 2) * 4.5; };
+function segPts(r, k) { const a = r.stops[k], b = r.stops[k + 1], e = CL.edgeByKey.get(CL.ek(a, b)); return offsetPts(edgePts(e, a), routeOff(r, a, b) * (a === e.a ? 1 : -1)); }
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#cfe2ee'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#e7e3d8'; for (const rg of D.land || []) { ring(rg); ctx.fill(); }
   ctx.fillStyle = '#f8f5ec'; ctx.strokeStyle = '#d8d1c0'; ctx.lineWidth = 1;
   for (const r of KR_REG) for (const rg of r.shape) { ring(rg); ctx.fill(); ctx.stroke(); }
-  const S = s => [sx(s.lon), sy(s.lat)];
-  // 놓을 수 있는 선로(점선) / 산 선로(회색)
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // 선로: 산 것은 굵은 회색, 안 산 것은 점선. 고른 선로는 파랗게
   for (const e of edges) {
-    const [x1, y1] = S(stations[e.a]), [x2, y2] = S(stations[e.b]), own = G.owned.has(e.key);
-    ctx.strokeStyle = own ? '#9ca3af' : 'rgba(100,116,139,.35)'; ctx.lineWidth = own ? 5 : 1.5; ctx.setLineDash(own ? [] : [4, 4]);
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    const own = G.owned.has(e.key), sel = selTrack === e.key;
+    ctx.strokeStyle = sel ? '#2563eb' : own ? '#9ca3af' : 'rgba(100,116,139,.45)'; ctx.lineWidth = sel ? 6 : own ? 5 : 1.6; ctx.setLineDash(own || sel ? [] : [4, 4]);
+    strokePts(edgePts(e, e.a));
   }
   ctx.setLineDash([]);
-  // 노선: 같은 선로를 여러 노선이 쓰면 나란히
-  const use = new Map();
-  for (const r of G.routes) for (let k = 1; k < r.stops.length; k++) { const key = CL.ek(r.stops[k - 1], r.stops[k]); (use.get(key) || use.set(key, []).get(key)).push(r); }
-  const off = (r, a, b) => { const l = use.get(CL.ek(a, b)), n = l.length, i = l.indexOf(r); return (i - (n - 1) / 2) * 4.5; };
-  const segXY = (r, k) => { // 정차 k → k+1 구간 화면 좌표(나란히 밀기 포함)
-    const A = stations[r.stops[k]], B = stations[r.stops[k + 1]]; let [x1, y1] = S(A), [x2, y2] = S(B);
-    const o = off(r, A.id, B.id) * (A.id < B.id ? 1 : -1), dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L * o, ny = dx / L * o;
-    return [x1 + nx, y1 + ny, x2 + nx, y2 + ny]; };
+  // 노선
+  routeUse = new Map();
+  for (const r of G.routes) for (let k = 1; k < r.stops.length; k++) { const key = CL.ek(r.stops[k - 1], r.stops[k]); (routeUse.get(key) || routeUse.set(key, []).get(key)).push(r); }
   for (const r of G.routes) {
-    ctx.strokeStyle = r.color; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    if (selRoute === r) { ctx.lineWidth = 6; }
-    ctx.beginPath(); for (let k = 0; k < r.stops.length - 1; k++) { const [x1, y1, x2, y2] = segXY(r, k); if (!k) ctx.moveTo(x1, y1); else ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); } ctx.stroke();
+    ctx.strokeStyle = r.color; ctx.lineWidth = selRoute === r ? 6 : 3.5;
+    ctx.beginPath(); for (let k = 0; k < r.stops.length - 1; k++) segPts(r, k).forEach((P, i) => (k === 0 && i === 0) ? ctx.moveTo(P[0], P[1]) : ctx.lineTo(P[0], P[1])); ctx.stroke();
   }
   // 그리는 중인 노선
-  if (drawing && drawing.p && drawing.p.stops) {
-    const st = drawing.p.stops; ctx.strokeStyle = '#111827'; ctx.lineWidth = 3; ctx.setLineDash([7, 5]);
-    ctx.beginPath(); st.forEach((i, k) => { const [x, y] = S(stations[i]); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); ctx.setLineDash([]);
+  if (drawing && drawing.p && drawing.p.stops && drawing.p.stops.length > 1) {
+    const st = drawing.p.stops; ctx.strokeStyle = drawing.p.err ? '#dc2626' : '#111827'; ctx.lineWidth = 3; ctx.setLineDash([7, 5]);
+    for (let k = 0; k < st.length - 1; k++) { const e = CL.edgeByKey.get(CL.ek(st[k], st[k + 1])); if (e) strokePts(edgePts(e, st[k])); }
+    ctx.setLineDash([]);
   }
   // 열차
   for (const t of G.trains) {
     const r = t.r, k0 = t.dir > 0 ? t.k : t.k - 1; if (k0 < 0 || k0 >= r.stops.length - 1) continue;
-    const [x1, y1, x2, y2] = segXY(r, k0), f = t.dwell > 0 ? 0 : t.x / r.legs[k0], u = t.dir > 0 ? f : 1 - f;
-    const x = x1 + (x2 - x1) * u, y = y1 + (y2 - y1) * u, ang = Math.atan2(y2 - y1, x2 - x1);
+    const f = t.dwell > 0 ? 0 : t.x / r.legs[k0], [x, y, ang] = polyAt(segPts(r, k0), t.dir > 0 ? f : 1 - f);
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
     const cap = CC.cap[r.capLv], w = 12 + r.capLv * 3;
     ctx.fillStyle = '#fff'; ctx.fillRect(-w / 2 - 1.5, -5.5, w + 3, 11); ctx.fillStyle = r.color; ctx.fillRect(-w / 2, -4, w, 8);
@@ -335,16 +366,16 @@ function draw() {
     ctx.restore();
   }
   // 역
-  const z = cam.z;
+  const z = cam.z, S = s => toS(W0(s));
   for (const s of stations) {
     const [x, y] = S(s), open = G.open.has(s.id), rr = GRADE_R[s.g] * Math.min(1.4, Math.max(0.8, z / 140));
     const q = (G.waiting.get(s.id) || []); const hot = q.length ? Math.max(...q.map(p => G.t - p.tw)) / CC.patience : 0;
-    if (drawing && drawing.picks.includes(s.id)) { ctx.fillStyle = 'rgba(37,99,235,.25)'; ctx.beginPath(); ctx.arc(x, y, rr + 6, 0, 7); ctx.fill(); }
+    if ((drawing && drawing.picks.includes(s.id)) || selSt === s.id) { ctx.fillStyle = 'rgba(37,99,235,.25)'; ctx.beginPath(); ctx.arc(x, y, rr + 6, 0, 7); ctx.fill(); }
     ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fillStyle = open ? '#fff' : '#eef0f3'; ctx.fill();
-    ctx.lineWidth = s.g === 'S' ? 3 : 2; ctx.strokeStyle = open ? GRADE_COLOR[s.g] : '#9ca3af'; ctx.stroke();
+    ctx.lineWidth = s.g === 'S' ? 3 : 2; ctx.strokeStyle = open ? GRADE_COLOR[s.g] : '#9ca3af'; ctx.setLineDash(open ? [] : [2.5, 2]); ctx.stroke(); ctx.setLineDash([]);
     if (s.g === 'S' || s.g === 'A') { ctx.fillStyle = open ? GRADE_COLOR[s.g] : '#9ca3af'; ctx.font = `700 ${Math.round(rr * 1.1)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.g, x, y + .5); }
-    const show = s.g === 'S' || s.g === 'A' || z > 170 || (s.g === 'B' && z > 120) || selSt === s.id || (drawing && drawing.picks.includes(s.id));
-    if (show) { ctx.font = `${s.g === 'S' ? 700 : 500} ${s.g === 'S' ? 13 : 11.5}px sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(s.name, x + rr + 3, y); ctx.fillStyle = '#1f2937'; ctx.fillText(s.name, x + rr + 3, y); }
+    const show = s.g === 'S' || s.g === 'A' || open || z > 170 || (s.g === 'B' && z > 120) || selSt === s.id || (drawing && drawing.picks.includes(s.id));
+    if (show) { ctx.font = `${s.g === 'S' ? 700 : 500} ${s.g === 'S' ? 13 : 11.5}px sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(s.name, x + rr + 3, y); ctx.fillStyle = open ? '#1f2937' : '#6b7280'; ctx.fillText(s.name, x + rr + 3, y); }
     if (q.length) { // 기다리는 승객: 숫자 + 오래 기다릴수록 빨강
       const tx = String(q.length); ctx.font = '700 10px sans-serif'; const w = ctx.measureText(tx).width + 8, bx = x - w / 2, by = y - rr - 15;
       ctx.fillStyle = hot > 0.7 ? '#dc2626' : hot > 0.4 ? '#f59e0b' : '#334155'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, w, 13, 6) : ctx.rect(bx, by, w, 13); ctx.fill();
@@ -353,7 +384,7 @@ function draw() {
 }
 
 // ───────── 상단·패널 ─────────
-let selRoute = null, selSt = null, drawing = null, panel = 'routes';
+let selRoute = null, selSt = null, selTrack = null, drawing = null, panel = 'routes';
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 function renderTop() {
   $('coins').textContent = fmt(G.coins); $('score').textContent = fmt(G.score); $('stars').textContent = stars(G.stars);
@@ -366,10 +397,19 @@ function stationHtml(s) {
   const q = G.waiting.get(s.id) || [], sp = CL.spawn.get(s.id), open = G.open.has(s.id);
   const rs = G.routes.filter(r => r.stops.includes(s.id));
   return `<div class="hd"><b style="font-size:16px">${esc(s.name)}</b> <span class="grade g${s.g}">${s.g}등급</span> <span class="muted">${esc(CL.RN[s.region] || '')}</span></div>
-    <div>${open ? '개설됨' : `아직 개설 안 함 · 노선을 깔면 ${CC.stCost[s.g]}🪙에 개설`}</div>
+    <div>${open ? '✅ 산 역' : `<button class="primary" data-buyst="${s.id}" ${G.coins < CL.stPrice(s.id) ? 'disabled' : ''}>🏗 역 사기 ${CL.stPrice(s.id)}🪙</button>${G.coins < CL.stPrice(s.id) ? ` <span class="neg">${CL.stPrice(s.id) - G.coins}🪙 모자람</span>` : ''}`}</div>
+    ${CL.adj.get(s.id).length ? `<div class="muted" style="font-size:12px">이어진 선로: ${CL.adj.get(s.id).map(e => { const o = stations[e.a === s.id ? e.b : e.a]; return `${esc(o.name)} ${e.km}km${G.owned.has(e.key) ? ' ✅' : ` <button data-buytr="${e.key}" style="padding:1px 6px;font-size:11px" ${G.coins < CL.trackPrice(e.key) ? 'disabled' : ''}>사기 ${CL.trackPrice(e.key)}🪙</button>`}`; }).join(' · ')}</div>` : ''}
     <div>기다리는 승객 <b>${q.length}</b>명${sp ? ` · 초당 약 ${sp.rate.toFixed(2)}명 생김` : ''}</div>
     ${rs.length ? `<div class="muted">지나는 노선: ${rs.map(r => `<span style="color:${r.color};font-weight:700">●</span> ${esc(routeName(r))}`).join(', ')}</div>` : ''}
     <div class="muted" style="margin-top:6px;font-size:12px">등급이 높을수록 승객이 많이 생기고, 다른 역 승객도 많이 찾아옵니다(가까울수록 많이).</div>`;
+}
+function trackHtml(key) {
+  const e = CL.edgeByKey.get(key), A = stations[e.a], B = stations[e.b], own = G.owned.has(key), c = CL.trackPrice(key);
+  const rs = G.routes.filter(r => r.stops.some((x, k) => k && CL.ek(r.stops[k - 1], x) === key));
+  return `<div class="hd"><b style="font-size:16px">🛤 ${esc(A.name)}–${esc(B.name)}</b> <span class="muted">${e.km}km</span></div>
+    <div>${own ? '✅ 산 선로' : `<button class="primary" data-buytr="${key}" ${G.coins < c ? 'disabled' : ''}>🛤 선로 사기 ${c}🪙</button>${G.coins < c ? ` <span class="neg">${c - G.coins}🪙 모자람</span>` : ''}`}</div>
+    ${rs.length ? `<div class="muted">지나는 노선: ${rs.map(r => `<span style="color:${r.color};font-weight:700">●</span> ${esc(routeName(r))}`).join(', ')}</div>` : ''}
+    <div class="muted" style="font-size:12px;margin-top:4px">선로는 ${CC.kmPerCoin}km마다 1🪙. 노선은 산 역과 산 선로로만 깔 수 있습니다.</div>`;
 }
 const routeName = r => `${stations[r.stops[0]].name}–${stations[r.stops[r.stops.length - 1]].name}`;
 function routesHtml() {
@@ -401,26 +441,24 @@ function goalsHtml() {
 }
 function helpHtml() {
   return `<p><b>클래식 모드</b>는 한반도 주요역만 있는 간단한 모드입니다. 날짜·시간표·유지비가 없습니다.</p>
-  <ol><li><b>＋ 새 노선</b>을 누르고 지도에서 역을 차례로 누르세요. 사이 역은 저절로 이어집니다.</li>
-  <li>새 선로(${CC.kmPerCoin}km당 1🪙)와 새 역 개설비, 첫 열차(${CC.trainCost}🪙)를 내면 노선이 생기고 열차가 끝없이 왕복합니다.</li>
+  <ol><li><b>역을 누르면 삽니다</b>(등급별 값). <b>선로(점선)도 눌러서</b> 삽니다(${CC.kmPerCoin}km당 1🪙).</li>
+  <li><b>＋ 새 노선</b>을 누르고 산 역을 차례로 누르세요. 산 선로를 따라 사이 역이 저절로 이어지고, 첫 열차(${CC.trainCost}🪙)를 내면 끝없이 왕복합니다. 노선을 그리다가 안 산 역·선로를 누르면 바로 삽니다.</li>
   <li>역마다 <b>등급(S~D)</b>에 따라 승객이 생깁니다. 승객은 등급이 높고 가까운 역으로 많이 가며, <b>갈 수 있는 곳(노선으로 이어진 곳)</b>만 갑니다. 갈아타기도 합니다.</li>
   <li>승객이 목적지에 내리면 <b>150km마다 1🪙</b>(최소 1🪙)을 법니다.</li>
   <li>승객이 많으면 열차를 늘리거나 <b>🚃 정원</b>(6→10→15명), 긴 노선은 <b>⚡ 속도</b>(×1.3→×1.6)를 올리세요.</li>
   <li>${CC.patience}초 넘게 못 탄 승객은 포기합니다(−1점). 역 위 숫자가 빨개지면 위험!</li></ol>
-  <p class="muted">역 등급: S ${CC.rate.S}/초 · A ${CC.rate.A} · B ${CC.rate.B} · C ${CC.rate.C} · D ${CC.rate.D} (모든 역이 이어졌을 때). 역 개설비 S ${CC.stCost.S} · A ${CC.stCost.A} · B ${CC.stCost.B} · C ${CC.stCost.C} · D ${CC.stCost.D}🪙</p>
+  <p class="muted">역 등급: S ${CC.rate.S}/초 · A ${CC.rate.A} · B ${CC.rate.B} · C ${CC.rate.C} · D ${CC.rate.D} (모든 역이 이어졌을 때). 역 값 S ${CC.stCost.S} · A ${CC.stCost.A} · B ${CC.stCost.B} · C ${CC.stCost.C} · D ${CC.stCost.D}🪙</p>
   <button data-reset="1" style="margin-top:6px">🔄 처음부터 다시</button>`;
 }
 function drawHtml() {
   const p = drawing.p;
-  const names = drawing.picks.map(i => esc(stations[i].name)).join(' → ') || '<span class="muted">지도에서 역을 누르세요</span>';
-  let h = `<div class="hd"><b>✏️ 새 노선</b></div><div style="margin:4px 0">${names}</div>`;
+  const names = drawing.picks.map(i => esc(stations[i].name)).join(' → ') || '<span class="muted">산 역을 차례로 누르세요</span>';
+  let h = `<div class="hd"><b>✏️ 새 노선</b></div><div style="margin:4px 0">${names}</div>
+    <div class="muted" style="font-size:12px">안 산 역·선로를 누르면 바로 삽니다. 사이 역은 산 선로를 따라 저절로 이어집니다.</div>`;
   if (p && p.err) h += `<div class="neg">${esc(p.err)}</div>`;
   else if (p && p.stops && p.stops.length >= 2) h += `<div class="calc">
       <div>정차 ${p.stops.length}역 · ${fmt(p.km)}km</div>
-      <div>새 선로 ${fmt(p.newKm)}km <b>${p.trackCost}🪙</b></div>
-      <div>새 역 ${p.newSt.length}개 <b>${p.stCost}🪙</b></div>
-      <div>열차 1대 <b>${CC.trainCost}🪙</b></div>
-      <div style="border-top:1px solid #e5e7eb;margin-top:3px;padding-top:3px">합계 <b>${p.cost}🪙</b> ${p.cost > G.coins ? `<span class="neg">(${p.cost - G.coins}🪙 모자람)</span>` : ''}</div></div>`;
+      <div>첫 열차 <b>${CC.trainCost}🪙</b> ${p.cost > G.coins ? `<span class="neg">(${p.cost - G.coins}🪙 모자람)</span>` : ''}</div></div>`;
   h += `<div class="btns"><button class="primary" data-drawok="1" ${p && p.ok && !p.err ? '' : 'disabled'}>✔ 만들기</button><button data-drawundo="1" ${drawing.picks.length ? '' : 'disabled'}>↶ 되돌리기</button><button data-drawcancel="1">✖ 취소</button></div>`;
   return h;
 }
@@ -430,6 +468,7 @@ function renderPanel() {
   let h = '';
   if (drawing) h = drawHtml();
   else if (panel === 'station' && selSt != null) h = stationHtml(stations[selSt]);
+  else if (panel === 'track' && selTrack) h = trackHtml(selTrack);
   else if (panel === 'routes') h = routesHtml();
   else if (panel === 'goals') h = goalsHtml();
   else if (panel === 'help') h = helpHtml();
@@ -446,10 +485,12 @@ document.addEventListener('click', e => {
   if (d.speed != null) { G.speed = +d.speed; renderTop(); return; }
   if (d.tab) { panel = d.tab; drawing = null; renderPanel(); return; }
   if (d.back) { save(); location.href = new URLSearchParams(location.search).get('back') || 'index.html'; return; }
-  if (b.id === 'newRoute') { drawing = drawing ? null : { picks: [], p: null }; selRoute = null; renderPanel(); return; }
+  if (b.id === 'newRoute') { drawing = drawing ? null : { picks: [], p: null }; selRoute = null; selSt = null; selTrack = null; renderPanel(); return; }
   if (d.drawundo) { drawing.picks.pop(); drawing.p = drawing.picks.length ? CL.plan(drawing.picks) : null; renderPanel(); return; }
   if (d.drawcancel) { drawing = null; renderPanel(); return; }
   if (d.drawok) { const res = CL.addRoute(drawing.picks); if (res.err) toast(res.err, '#b91c1c'); else { toast(`${routeName(res.r)} 노선 개통! (−${res.p.cost}🪙)`); drawing = null; panel = 'routes'; selRoute = res.r; save(); } renderPanel(); renderTop(); return; }
+  if (d.buyst) { const st = stations[+d.buyst], res = CL.buyStation(+d.buyst); toast(res.err || `🏗 ${st.name}역 구입 (−${res.cost}🪙)`, res.err ? '#b91c1c' : '#15803d'); save(); renderPanel(); renderTop(); return; }
+  if (d.buytr) { const e = CL.edgeByKey.get(d.buytr), res = CL.buyTrack(d.buytr); toast(res.err || `🛤 ${stations[e.a].name}–${stations[e.b].name} 선로 구입 (−${res.cost}🪙)`, res.err ? '#b91c1c' : '#15803d'); save(); renderPanel(); renderTop(); return; }
   if (d.addtrain) { const res = CL.addTrain(R(d.addtrain)); if (res.err) toast(res.err, '#b91c1c'); save(); renderPanel(); renderTop(); return; }
   if (d.rmtrain) { const res = CL.removeTrain(R(d.rmtrain)); if (res.err) toast(res.err, '#b91c1c'); save(); renderPanel(); renderTop(); return; }
   if (d.up) { const [id, w] = d.up.split(':'); const res = CL.upgrade(R(id), w); if (res.err) toast(res.err, '#b91c1c'); else toast(`${w === 'cap' ? '정원' : '속도'} 올림 (−${res.cost}🪙)`); save(); renderPanel(); renderTop(); return; }
@@ -472,20 +513,31 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
   const wx = (mx - W / 2) / cam.z + cam.x, wy = (my - H / 2) / cam.z + cam.y; cam.z = Math.max(40, Math.min(900, cam.z * Math.exp(-e.deltaY * 0.0015)));
   cam.x = wx - (mx - W / 2) / cam.z; cam.y = wy - (my - H / 2) / cam.z; }, { passive: false });
+function hitTrack(mx, my, tol) { // 가장 가까운 선로(꺾인 선 포함)
+  let best = null, bd = tol; for (const e of edges) { const pts = edgePts(e, e.a); for (let i = 0; i < pts.length - 1; i++) { const d = segDist(mx, my, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]); if (d < bd) { bd = d; best = e; } } } return best;
+}
 function tap(e) {
   const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-  let best = null, bd = 22; for (const s of stations) { const d = Math.hypot(sx(s.lon) - mx, sy(s.lat) - my); if (d < bd) { bd = d; best = s; } }
+  let best = null, bd = 20; for (const s of stations) { const d = Math.hypot(sx(s.lon) - mx, sy(s.lat) - my); if (d < bd) { bd = d; best = s; } }
+  const tr = best ? null : hitTrack(mx, my, 10);
   if (drawing) {
-    if (!best) return; const k = drawing.picks.indexOf(best.id);
-    if (k >= 0 && k === drawing.picks.length - 1) drawing.picks.pop(); else drawing.picks.push(best.id); // 마지막 역을 다시 누르면 취소
-    drawing.p = drawing.picks.length ? CL.plan(drawing.picks) : null; renderPanel(); return;
+    if (tr) { if (!G.owned.has(tr.key)) { const res = CL.buyTrack(tr.key); toast(res.err || `🛤 ${stations[tr.a].name}–${stations[tr.b].name} 선로 구입 (−${res.cost}🪙)`, res.err ? '#b91c1c' : '#15803d'); save(); } }
+    else if (best) {
+      if (!G.open.has(best.id)) { const res = CL.buyStation(best.id); toast(res.err || `🏗 ${best.name}역 구입 (−${res.cost}🪙)`, res.err ? '#b91c1c' : '#15803d'); if (res.err) return; save(); }
+      const k = drawing.picks.indexOf(best.id);
+      if (k >= 0 && k === drawing.picks.length - 1) drawing.picks.pop(); else drawing.picks.push(best.id); // 마지막 역을 다시 누르면 취소
+    } else return;
+    drawing.p = drawing.picks.length ? CL.plan(drawing.picks) : null; renderPanel(); renderTop(); return;
   }
-  if (best) { selSt = best.id; panel = 'station'; renderPanel(); }
-  else { // 노선 누르기: 가장 가까운 노선 구간
-    let br = null, brd = 10;
-    for (const rt of G.routes) for (let k = 0; k < rt.stops.length - 1; k++) { const A = stations[rt.stops[k]], B = stations[rt.stops[k + 1]]; const d = segDist(mx, my, sx(A.lon), sy(A.lat), sx(B.lon), sy(B.lat)); if (d < brd) { brd = d; br = rt; } }
-    selRoute = br; selSt = null; if (br) panel = 'routes'; else if (narrow()) panel = 'none'; renderPanel();
-  }
+  selSt = null; selTrack = null;
+  if (best) { selSt = best.id; panel = 'station'; renderPanel(); return; }
+  // 노선을 눌렀으면 노선, 아니면 선로
+  let br = null, brd = 9;
+  for (const rt of G.routes) for (let k = 0; k < rt.stops.length - 1; k++) { const pts = segPts(rt, k); for (let i = 0; i < pts.length - 1; i++) { const d = segDist(mx, my, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]); if (d < brd) { brd = d; br = rt; } } }
+  if (br) { selRoute = br; panel = 'routes'; }
+  else if (tr) { selTrack = tr.key; selRoute = null; panel = 'track'; }
+  else { selRoute = null; if (narrow()) panel = 'none'; }
+  renderPanel();
 }
 function segDist(x, y, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / L)); return Math.hypot(x - x1 - t * dx, y - y1 - t * dy); }
 
