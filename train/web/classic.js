@@ -120,6 +120,19 @@ function addRoute(picks) {
   const r = { id: G.nextId++, color: CC.colors.find(c => !used.has(c)) || CC.colors[G.routes.length % CC.colors.length], stops: p.stops, spdLv: 0, carried: 0, earned: 0 };
   G.routes.push(r); addTrain(r, true); rebuild(); return { r, p };
 }
+// 노선 고치기(무료): 열차·객차는 그대로, 탄 승객은 지금 역에 내려 다시 길을 찾음
+function editRoute(r, picks) {
+  const p = plan(picks); if (p.err) return { err: p.err }; if (p.stops.length < 2) return { err: '역이 두 개 이상 있어야 합니다' };
+  const old = r.stops, L = p.stops.length - 1;
+  for (const t of routeTrains(r)) {
+    dropPax(t); let k = p.stops.indexOf(old[t.k]);
+    if (k < 0) { // 빠진 역에 있던 열차는 가장 가까운 남은 역으로
+      let bd = Infinity; p.stops.forEach((s, i) => { const d = distKm(stations[s], stations[old[t.k]]); if (d < bd) { bd = d; k = i; } });
+    }
+    t.k = k; t.x = 0; t.dwell = 0.3; t.dir = k >= L ? -1 : k <= 0 ? 1 : t.dir;
+  }
+  r.stops = p.stops; rebuild(); return { r, p };
+}
 function routeLegs(r) { return r.stops.slice(1).map((b, k) => edgeByKey.get(ek(r.stops[k], b)).km); }
 function routeKm(r) { return routeLegs(r).reduce((a, b) => a + b, 0); }
 const routeTrains = r => G.trains.filter(t => t.r === r);
@@ -278,7 +291,7 @@ function deserialize(txt) {
   rebuild(); return G;
 }
 
-root.CL = { path, stPrice, trackPrice, buyStation, buyTrack, adj, fareOf, CC, stations, edges, edgeByKey, ek, distKm, get G() { return G; }, newGame, plan, addRoute, addTrain, removeTrain, deleteRoute, upgrade, addCar, removeCar, capOf, routeTrains, routeKm, trainPrice, tick, minAt, connected, serialize, deserialize, KEY, giveRate, starOk, allS, RN,
+root.CL = { path, stPrice, trackPrice, buyStation, buyTrack, adj, fareOf, CC, stations, edges, edgeByKey, ek, distKm, get G() { return G; }, newGame, plan, addRoute, editRoute, addTrain, removeTrain, deleteRoute, upgrade, addCar, removeCar, capOf, routeTrains, routeKm, trainPrice, tick, minAt, connected, serialize, deserialize, KEY, giveRate, starOk, allS, RN,
   set onEvent(f) { onEvent = f; }, get spawn() { return spawn; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -436,6 +449,7 @@ function routesHtml() {
       <div class="btns">
         <button class="primary" data-addtrain="${r.id}" ${G.coins < tp ? 'disabled' : ''}>＋ 열차 ${tp}🪙</button>
         <button data-up="${r.id}" ${r.spdLv >= 2 || G.coins < nxSpd * n ? 'disabled' : ''}>⚡ 속도 ${r.spdLv >= 2 ? '최고' : `×${CC.spd[r.spdLv + 1]} ${nxSpd * n}🪙`}</button>
+        <button data-editroute="${r.id}">✏️ 수정</button>
         <button data-delroute="${r.id}" title="선로·역은 남습니다">🗑</button>
       </div>
       ${open ? `<div class="trains">${ts.map((t, k) => `<div class="tr"><span>${k + 1}호 <span style="color:${r.color};letter-spacing:-1px">${'■'.repeat(t.cars)}</span><span class="muted">${'□'.repeat(CC.maxCars - t.cars)}</span> <span class="muted">${t.pax.length}/${CL.capOf(t)}명</span></span>
@@ -459,6 +473,7 @@ function helpHtml() {
   return `<p><b>클래식 모드</b>는 한반도 주요역만 있는 간단한 모드입니다. 날짜·시간표·유지비가 없습니다.</p>
   <ol><li><b>역을 누르면 삽니다</b>(등급별 값). <b>선로(점선)도 눌러서</b> 삽니다(${CC.kmPerCoin}km당 1🪙).</li>
   <li><b>＋ 새 노선</b>을 누르고 산 역을 차례로 누르세요. 산 선로를 따라 사이 역이 저절로 이어지고, 첫 열차(${CC.trainCost}🪙)를 내면 끝없이 왕복합니다. 노선을 그리다가 안 산 역·선로를 누르면 바로 삽니다.</li>
+  <li>노선 카드의 <b>✏️ 수정</b>으로 노선을 무료로 바꿀 수 있습니다. 노선에 있는 역을 누르면 빠지고, 새 역을 누르면 가까운 끝에 이어집니다. 열차·객차는 그대로입니다.</li>
   <li>역마다 <b>등급(S~D)</b>에 따라 승객이 생깁니다. 승객은 등급이 높고 가까운 역으로 많이 가며, <b>갈 수 있는 곳(노선으로 이어진 곳)</b>만 갑니다. 갈아타기도 합니다.</li>
   <li>승객이 목적지에 내리면 <b>150km마다 1🪙</b>(최소 1🪙)을 법니다.</li>
   <li>승객이 많으면 열차를 늘리거나 <b>열차마다 객차를 붙이세요</b>(1량 ${CC.carCap}명, 최대 ${CC.maxCars}량, 1량 ${CC.carCost}🪙). 노선 카드를 누르면 열차별로 보입니다. 긴 노선은 <b>⚡ 속도</b>(×1.3→×1.6)를 올리세요.</li>
@@ -469,13 +484,14 @@ function helpHtml() {
 function drawHtml() {
   const p = drawing.p;
   const names = drawing.picks.map(i => esc(stations[i].name)).join(' → ') || '<span class="muted">산 역을 차례로 누르세요</span>';
-  let h = `<div class="hd"><b>✏️ 새 노선</b></div><div style="margin:4px 0">${names}</div>
-    <div class="muted" style="font-size:12px">안 산 역·선로를 누르면 바로 삽니다. 사이 역은 산 선로를 따라 저절로 이어집니다.</div>`;
+  const ed = drawing.edit;
+  let h = `<div class="hd">${ed ? `<span class="sw" style="background:${ed.color}"></span><b>✏️ ${esc(routeName(ed))} 수정</b>` : '<b>✏️ 새 노선</b>'}</div><div style="margin:4px 0">${names}</div>
+    <div class="muted" style="font-size:12px">${ed ? '노선에 있는 역을 누르면 빠지고, 새 역을 누르면 가까운 끝에 이어집니다. ' : ''}안 산 역·선로를 누르면 바로 삽니다. 사이 역은 산 선로를 따라 저절로 이어집니다.</div>`;
   if (p && p.err) h += `<div class="neg">${esc(p.err)}</div>`;
   else if (p && p.stops && p.stops.length >= 2) h += `<div class="calc">
       <div>정차 ${p.stops.length}역 · ${fmt(p.km)}km</div>
-      <div>첫 열차 <b>${CC.trainCost}🪙</b> ${p.cost > G.coins ? `<span class="neg">(${p.cost - G.coins}🪙 모자람)</span>` : ''}</div></div>`;
-  h += `<div class="btns"><button class="primary" data-drawok="1" ${p && p.ok && !p.err ? '' : 'disabled'}>✔ 만들기</button><button data-drawundo="1" ${drawing.picks.length ? '' : 'disabled'}>↶ 되돌리기</button><button data-drawcancel="1">✖ 취소</button></div>`;
+      ${ed ? `<div class="muted">지금 ${ed.stops.length}역 · ${fmt(CL.routeKm(ed))}km → 무료로 바꿈 · 열차 ${CL.routeTrains(ed).length}대 그대로</div></div>` : `<div>첫 열차 <b>${CC.trainCost}🪙</b> ${p.cost > G.coins ? `<span class="neg">(${p.cost - G.coins}🪙 모자람)</span>` : ''}</div></div>`}`;
+  h += `<div class="btns"><button class="primary" data-drawok="1" ${p && !p.err && p.stops && p.stops.length >= 2 && (ed || p.ok) ? '' : 'disabled'}>✔ ${ed ? '바꾸기' : '만들기'}</button><button data-drawundo="1" ${(ed ? drawing.hist.length : drawing.picks.length) ? '' : 'disabled'}>↶ 되돌리기</button><button data-drawcancel="1">✖ 취소</button></div>`;
   return h;
 }
 function renderPanel() {
@@ -502,8 +518,11 @@ document.addEventListener('click', e => {
   if (d.tab) { panel = d.tab; drawing = null; renderPanel(); return; }
   if (d.back) { save(); location.href = new URLSearchParams(location.search).get('back') || 'index.html'; return; }
   if (b.id === 'newRoute') { drawing = drawing ? null : { picks: [], p: null }; selRoute = null; selSt = null; selTrack = null; renderPanel(); return; }
+  if (d.editroute) { const r = R(d.editroute); drawing = { picks: r.stops.slice(), edit: r, hist: [] }; drawing.p = CL.plan(drawing.picks); selRoute = r; selSt = null; selTrack = null; renderPanel(); return; }
+  if (d.drawundo && drawing.edit) { drawing.picks = drawing.hist.pop(); drawing.p = drawing.picks.length ? CL.plan(drawing.picks) : null; renderPanel(); return; }
   if (d.drawundo) { drawing.picks.pop(); drawing.p = drawing.picks.length ? CL.plan(drawing.picks) : null; renderPanel(); return; }
   if (d.drawcancel) { drawing = null; renderPanel(); return; }
+  if (d.drawok && drawing.edit) { const r = drawing.edit, res = CL.editRoute(r, drawing.picks); if (res.err) toast(res.err, '#b91c1c'); else { toast(`${routeName(r)} 노선을 바꿨습니다`); drawing = null; panel = 'routes'; selRoute = r; save(); } renderPanel(); renderTop(); return; }
   if (d.drawok) { const res = CL.addRoute(drawing.picks); if (res.err) toast(res.err, '#b91c1c'); else { toast(`${routeName(res.r)} 노선 개통! (−${res.p.cost}🪙)`); drawing = null; panel = 'routes'; selRoute = res.r; save(); } renderPanel(); renderTop(); return; }
   if (d.buyst) { const st = stations[+d.buyst], res = CL.buyStation(+d.buyst); toast(res.err || `🏗 ${st.name}역 구입 (−${res.cost}🪙)`, res.err ? '#b91c1c' : '#15803d'); save(); renderPanel(); renderTop(); return; }
   if (d.buytr) { const e = CL.edgeByKey.get(d.buytr), res = CL.buyTrack(d.buytr); toast(res.err || `🛤 ${stations[e.a].name}–${stations[e.b].name} 선로 구입 (−${res.cost}🪙)`, res.err ? '#b91c1c' : '#15803d'); save(); renderPanel(); renderTop(); return; }
@@ -542,6 +561,12 @@ function tap(e) {
     else if (best) {
       if (!G.open.has(best.id)) { const res = CL.buyStation(best.id); toast(res.err || `🏗 ${best.name}역 구입 (−${res.cost}🪙)`, res.err ? '#b91c1c' : '#15803d'); if (res.err) return; save(); }
       const k = drawing.picks.indexOf(best.id);
+      if (drawing.edit) { // 있으면 빼고, 없으면 가까운 끝에 붙이기
+        drawing.hist.push(drawing.picks.slice());
+        if (k >= 0) drawing.picks.splice(k, 1);
+        else { const P = drawing.picks, km = (a, b) => { const q = CL.path(a, b, true); return q ? q.slice(1).reduce((x, s, i) => x + CL.edgeByKey.get(CL.ek(q[i], s)).km, 0) : Infinity; };
+          if (P.length && km(best.id, P[0]) < km(P[P.length - 1], best.id)) P.unshift(best.id); else P.push(best.id); }
+      } else
       if (k >= 0 && k === drawing.picks.length - 1) drawing.picks.pop(); else drawing.picks.push(best.id); // 마지막 역을 다시 누르면 취소
     } else return;
     drawing.p = drawing.picks.length ? CL.plan(drawing.picks) : null; renderPanel(); renderTop(); return;
