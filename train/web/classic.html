@@ -44,6 +44,11 @@
   table.pts td:last-child { text-align: right; font-weight: 700; }
   h4 { margin: 12px 0 4px; font-size: 12px; color: #6b7280; }
   ol { padding-left: 18px; margin: 6px 0; } li { margin: 3px 0; }
+  #ask { position: fixed; inset: 0; z-index: 20; background: rgba(15,23,42,.35); display: flex; align-items: center; justify-content: center; }
+  #ask[hidden] { display: none; }
+  #ask .abox { background: #fff; border-radius: 14px; padding: 18px 18px 14px; width: min(320px, 88vw); box-shadow: 0 10px 30px rgba(0,0,0,.25); font-size: 15px; line-height: 1.5; }
+  #ask .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  #ask button { padding: 8px 16px; font-size: 15px; }
   #toast { position: fixed; z-index: 10; left: 50%; bottom: 64px; transform: translateX(-50%); color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90vw; text-align: center; }
   @media (max-width: 759px) {
     #top { gap: 8px; font-size: 13px; } #top .st b { font-size: 15px; } #pax { order: 9; width: 100%; }
@@ -71,6 +76,7 @@
   </div>
 </div>
 <div id="toast"></div>
+<div id="ask" hidden><div class="abox"><div id="askMsg"></div><div class="btns"><button id="askNo">취소</button><button class="primary" id="askYes">확인</button></div></div></div>
 <script src="data.js"></script>
 <script src="classic.js"></script>
 </body>
