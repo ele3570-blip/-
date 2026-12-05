@@ -2005,8 +2005,9 @@ function renderHome() {
   const cont = curSlot != null ? { n: curSlot, label: '계속하기' } : li ? { n: last, label: '이어하기' } : null;
   $('homeMain').innerHTML = `
     ${cont ? `<button class="primary homebtn" data-home="continue">▶ ${cont.label}<small>${cont.n}번 칸 · ${esc((slotInfo(cont.n) || {}).date || '')}</small></button>` : ''}
-    <button class="${cont ? '' : 'primary '}homebtn" data-home="new">＋ 새 게임<small>동대구역 · 비둘기호 1대 · ${won(CFG.startMoney)}</small></button>
-    <button class="homebtn" data-home="load">📂 불러오기<small>저장 칸 ${SLOTS}개 · 백업 복사·붙여넣기</small></button>`;
+    <button class="${cont ? '' : 'primary '}homebtn" data-home="new">＋ 새 게임<small>동아시아 모드 · 동대구역 · 비둘기호 1대 · ${won(CFG.startMoney)}</small></button>
+    <button class="homebtn" data-home="load">📂 불러오기<small>저장 칸 ${SLOTS}개 · 백업 복사·붙여넣기</small></button>
+    <button class="homebtn" data-home="classic" style="border-color:#16a34a">🚂 클래식 모드<small>한반도 주요역 · 날짜·유지비 없음 · 코인과 점수(★)</small></button>`;
   $('homeMain').hidden = false; $('homeSlots').hidden = true;
 }
 function renderSlots(mode) { // mode: 'new' | 'load'
@@ -2038,6 +2039,7 @@ document.addEventListener('click', e => {
     else loadSlot(meta().last);
   } else if (d.home === 'new') renderSlots('new');
   else if (d.home === 'load') renderSlots('load');
+  else if (d.home === 'classic') { save(); location.href = 'classic.html?back=' + encodeURIComponent(location.pathname.split('/').pop() || 'index.html'); }
   else if (d.home === 'back') renderHome();
   else if (d.gohome) showHome();
   else if (d.slotnew) {
