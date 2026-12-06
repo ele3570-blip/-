@@ -154,3 +154,34 @@ def memo(lines, src='15개정 단권화에서', color='purple', font_first=None)
         else: text(pg, r.x0+5, r.y0+13+13*i, t, size=11, color=(0.45,0.1,0.7) if color=='purple' else (0.75,0.1,0.1))
     if src: text(pg, r.x1-len(src)*4.6-4, r.y0+7, src, font='nr', size=4.5, color=(0.5,0.5,0.5))
     state['y'] = r.y1 + 6
+
+KIM = {}
+def kim(src, no, conds, mats, script, mscale=0.6):
+    if src not in KIM: KIM[src] = pymupdf.open(src)
+    K = KIM[src]
+    W = COLW - 4
+    mh = sum(pymupdf.Rect(r).height*min(mscale, (W-10)/pymupdf.Rect(r).width) + 4 for _, r in mats)
+    h1 = 20 + 9*len(conds) + mh + 4
+    h2 = 16 + 9.2*len(script) + 4
+    ensure(h1 + h2 + 8)
+    pg = state['page']; x = colx()+2; y = state['y']
+    r1 = pymupdf.Rect(x, y, x+W, y+h1)
+    box(pg, r1, C['red'], w=2.2, fill=(1,0.97,0.97), radius=0.04)
+    text(pg, x+5, y+14, f'[조건] 김민아 2차 {no}번', size=13, color=C['red'])
+    yy = y + 24
+    for c in conds:
+        text(pg, x+6, yy, c, font='nr', size=5.8, color=(0.25,0.05,0.05)); yy += 9
+    yy += 2
+    for pno, r in mats:
+        r = pymupdf.Rect(r); s = min(mscale, (W-10)/r.width)
+        dst = pymupdf.Rect(x+6, yy, x+6+r.width*s, yy+r.height*s)
+        pg.show_pdf_page(dst, K, pno-1, clip=r); yy = dst.y1 + 4
+    y2 = r1.y1 + 4
+    r2 = pymupdf.Rect(x, y2, x+W, y2+h2)
+    box(pg, r2, C['green'], w=2.2, fill=(0.96,1,0.95), radius=0.04)
+    text(pg, x+5, y2+11, '발문 초안 (수업실연)', font='nb', size=6.5, color=(0.2,0.5,0.2))
+    yy = y2 + 21
+    for s_ in script:
+        col = (0.1,0.1,0.1) if s_.startswith('T') else (0.15,0.35,0.75) if s_.startswith('S') else (0.6,0.1,0.1)
+        text(pg, x+6, yy, s_, font='nr', size=5.9, color=col); yy += 9.2
+    state['y'] = r2.y1 + 6
