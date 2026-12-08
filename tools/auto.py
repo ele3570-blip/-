@@ -158,6 +158,7 @@ def note_list(pn):
         if carry and carry['col']==s['col'] and abs(carry['r'].y1-s['r'].y0)<12: r|=carry['r']
         carry=None
         if r.height<14: continue
+        if s['kind']=='chg': continue
         res.append(N(pn, tuple(r), s['kind'], head=s['head']))
     return res
 
@@ -214,7 +215,7 @@ def build_unit(roman, pages, starts, unit_sub, out_path, tail_skip=()):
         end=(starts[k+1]-1) if k+1<len(starts) else b
         first= a if k==0 else st
         title=f'{roman} {k+1}. {subtitle(st)}'
-        hn=([dict(n,maxs=0.62) for n in unit_chg] if k==0 else [])+panel_rect(st)
+        hn=panel_rect(st)
         header(title, unit_sub, notes=hn)
         for pn in range(first, end+1):
             if pn in tail_skip: continue
@@ -247,10 +248,7 @@ def _wrap(lines, size, width):
             else: cur+=ch
         out.append(cur)
     return out
-_kim0 = kim
-def kim(src, no, conds, mats, script, mscale=0.6):
-    W = COLW - 16
-    return _kim0(src, no, _wrap(conds, 5.8, W), mats, _wrap(script, 5.9, W), mscale)
+
 
 _SEC={}
 _sections0 = sections

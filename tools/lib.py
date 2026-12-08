@@ -136,7 +136,7 @@ def header(title, sub, notes=(), hand=None, leg=True):
         r = place_note(pg, 316, y, n, 168); y = r.y1 + 6; bottom = max(bottom, r.y1)
     if hand: text(pg, 492, 22, hand, size=11, color=C['red'])
     if leg:
-        legs = [('blue','핵심 개념'),('purple','지도서 여백(본문 설명)'),('pink','유의점·오개념'),('orange','지도 방법·주안점'),('yellow','보충·읽기 자료'),('chg','교육과정 변화'),('green','수업실연 메모')]
+        legs = [('blue','핵심 개념'),('purple','지도서 여백(본문 설명)'),('pink','유의점·오개념'),('orange','지도 방법·주안점'),('yellow','보충·읽기 자료')]
         for i,(c,l) in enumerate(legs):
             yy = 32 + i*9
             pg.draw_rect(pymupdf.Rect(492, yy, 499, yy+6), color=C[c], width=1.4)
@@ -185,3 +185,7 @@ def kim(src, no, conds, mats, script, mscale=0.6):
         col = (0.1,0.1,0.1) if s_.startswith('T') else (0.15,0.35,0.75) if s_.startswith('S') else (0.6,0.1,0.1)
         text(pg, x+6, yy, s_, font='nr', size=5.9, color=col); yy += 9.2
     state['y'] = r2.y1 + 6
+
+# 강사 문제·수업실연 메모 칸은 넣지 않음
+def kim(*a, **k): pass
+def green(*a, **k): pass
