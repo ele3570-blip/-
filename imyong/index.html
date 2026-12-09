@@ -18,15 +18,15 @@
   .home{max-width:1120px;margin:0 auto;padding:24px 20px 8px}
   .home h2{margin:0;font-size:1.6rem}.home .lead{margin:2px 0 0;color:var(--muted)}
   .sec{font-size:1rem;margin:26px 0 10px;padding-left:10px;border-left:4px solid var(--accent)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-  .pick{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font:inherit;color:var(--text);cursor:pointer;min-height:96px}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:720px}
+  .pick{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font:inherit;color:var(--text);cursor:pointer;width:100%}
   .pick:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
   .pick b{font-size:1.08rem}
   .pick small{color:var(--muted);font-size:.85rem;line-height:1.4}
-  .pick .cnt{margin-top:auto;font-size:.78rem;padding:1px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:700}
+  .pick .cnt{margin-left:auto;white-space:nowrap;font-size:.78rem;padding:1px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:700}
   .pick:disabled{cursor:default;opacity:.6}
   .pick:disabled .cnt{background:var(--line);color:var(--muted)}
-  .pick.test{flex-direction:row;align-items:center;gap:16px;min-height:0;border-color:var(--accent);padding:18px 20px;width:100%}
+  .pick.test{flex-wrap:nowrap;gap:16px;border-color:var(--accent);padding:18px 20px;max-width:720px}
   .pick.test .ico{font-size:2rem}
   .pick.test b{font-size:1.2rem}
   .chip:disabled{opacity:.45;cursor:default}
@@ -116,7 +116,7 @@
     .choices{grid-template-columns:minmax(0,1fr)}
     .hud{top:0;position:sticky}
     footer{padding:0 12px 32px}
-    .home{padding:18px 12px 8px}.pick{padding:12px 14px;min-height:88px}
+    .home{padding:18px 12px 8px}.pick{padding:12px 14px}
   }
 </style>
 </head>
@@ -228,7 +228,7 @@ const $h=document.getElementById('homeView'),$lay=document.getElementById('layou
 const renderHome=()=>{
  $h.innerHTML=`<h2>무엇을 할까요?</h2><p class="lead">과목을 골라 문제와 답을 보거나, 테스트로 점수를 겨뤄 보세요.</p>
  <h3 class="sec">과목</h3><div class="grid">${SUBJ.map(x=>`<button class="pick" type="button" data-s="${x.k}"${x.n?'':' disabled'}><b>${x.name}</b><small>${x.sub}</small><span class="cnt">${x.n?x.n+'문제':'준비 중'}</span></button>`).join('')}</div>
- <h3 class="sec">테스트</h3><button class="pick test" type="button" data-s="test"><span class="ico">🎯</span><span><b>테스트 시작하기</b><br><small>과목과 범위를 골라 사지선다 점수 게임으로 풀어요 · 제한 시간 · 연속 정답 보너스 · 최고 점수</small></span></button>`};
+ <h3 class="sec">테스트</h3><button class="pick test" type="button" data-s="test"><span class="ico">🎯</span><span style="flex:1"><b>테스트 시작하기</b><br><small>과목과 범위를 골라 사지선다 점수 게임으로 풀어요 · 제한 시간 · 연속 정답 보너스 · 최고 점수</small></span></button>`};
 const opened={answer:new Set(),solution:new Set()};
 const fit=root=>{root.querySelectorAll('.katex-display').forEach(d=>{if(!d.offsetParent)return;d.style.fontSize='';const av=d.clientWidth,w=d.firstElementChild.scrollWidth;if(w>av)d.style.fontSize=Math.max(.7,av/w-.01)+'em'})};
 const math=el=>{tex(el);fit(el)};
