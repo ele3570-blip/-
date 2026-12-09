@@ -50,8 +50,6 @@ row(96, (262,284,525,380),
     marks=[('box',(326,327,522,378)), ('badge',(318,334),5), ('hl',(343,340,440,348)), ('hl',(343,349,420,357)),
            ('side','표로 정리하면 약수를 빠짐없이!','red',10.5)])
 row(96, (262,392,525,447))
-heading('교구 & 공학 도구', need=420*TW/298+20)
-row(98, (262,50,560,470), notes=[N(98,(44,54,237,391),'orange')])
 
 out.save('/tmp/claude-0/s/770877730003/scratchpad/s2/sec2.pdf', garbage=3, deflate=True)
 print(len(out),'pages')
