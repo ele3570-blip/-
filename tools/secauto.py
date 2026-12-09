@@ -15,17 +15,7 @@ def heading(t, need=40):
     while _NRF.text_length(s, size)>COLW-8 and size>8: size-=0.5
     text(pg, x+3, state['y']+12, s, font='nr', size=size, color=C['title']); state['y'] += 16
 _row0=row
-def row(pno, clip, notes=(), marks=(), below=(), pad=3):
-    global TW, NX, NW
-    if not notes and not any(m[0]=='side' for m in marks):
-        c=pymupdf.Rect(clip); room=PH-M-(state['y'] if state['page'] else PH)
-        bh=sum(pymupdf.Rect(n['src'][1]).height*min((COLW-4)/pymupdf.Rect(n['src'][1]).width, n.get('maxs',NMAX))+8 for n in below)
-        for w in (COLW-4, 250, 220, 195):
-            if c.height*w/c.width + bh + pad <= room:
-                t0=(TW,NX,NW); TW=w; NX=TW+6; NW=max(COLW-NX,1)
-                try: return _row0(pno, clip, notes=notes, marks=marks, below=below, pad=pad)
-                finally: TW,NX,NW=t0
-    return _row0(pno, clip, notes=notes, marks=marks, below=below, pad=pad)
+def row(*a, pad=3, **k): return _row0(*a, pad=pad, **k)
 DROP=('배운내용확인하기풀이','단원마무리하기풀이','교구&공학도구지도방법','스스로돌아보기지도방법','창의UP프로젝트지도방법')
 def standalone(n):
     c=pymupdf.Rect(n['src'][1]); s=min((COLW-4)/c.width, 0.62); ensure(c.height*s+8)

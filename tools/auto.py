@@ -265,3 +265,30 @@ def sections(pn):
                 if s['head']=='(계속)' or s['head'].startswith('(계속)'): s['kind']=k
     _SEC[pn]=ss
     return ss
+
+# fix: strip section text that flows into the bottom column directly below it
+_sections1 = sections
+_SEC2={}
+def sections(pn):
+    if pn in _SEC2: return _SEC2[pn]
+    ss=_sections1(pn)
+    even=pn%2==0; bc = 1 if even else 2
+    strip=[s for s in ss if s['col']==0]
+    below=[s for s in ss if s['col']==bc]
+    if strip and below and strip[-1]['kind'] not in ('panel',):
+        S=strip[-1]; F=below[0]
+        if F['head'].endswith('(계속)') or F['head']=='':
+            ls=sorted([l for l in _lines(SRC[pn-1]) if F['r'].contains(l['bb'].tl+(1,1))], key=lambda l:l['bb'].y0)
+            ysplit=None; prev=None
+            for l in ls:
+                if prev is not None and l['bb'].y0-prev>18: ysplit=l['bb'].y0-3; break
+                prev=max(prev or 0, l['bb'].y1)
+            if ls and ls[0]['bb'].y0 - S['r'].y1 < 30:
+                end = ysplit if ysplit else F['r'].y1
+                lead_end = prev+2 if ysplit else F['r'].y1
+                if F['kind']!=S['kind'] or True:
+                    S['r'] = pymupdf.Rect(min(S['r'].x0,F['r'].x0), S['r'].y0, max(S['r'].x1,F['r'].x1), lead_end)
+                    if ysplit: F['r'].y0 = ysplit
+                    else: ss.remove(F)
+    _SEC2[pn]=ss
+    return ss
