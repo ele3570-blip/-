@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>미적분 기출 연습</title>
-<meta name="claude:search" content="임용 수학 미분적분학 기출문제집. 이중적분, 그린정리, 삼중적분, 기타 단원별로 문제 카드가 나열되고 정답 보기와 풀이 핵심 보기 버튼으로 답을 펼친다. 테스트 메뉴에서는 사지선다 점수 게임으로 문제를 풀며 제한 시간, 연속 정답 보너스, 최고 점수, 오답 다시 풀기가 있다.">
+<title>임용 수학 기출</title>
+<meta name="claude:search" content="임용 수학 기출문제집. 첫 화면에서 미적분학, 해석학, 현대대수, 위상수학, 복소해석학, 미분기하학, 정수론, 선형대수, 이산수학, 확률 및 통계 중 과목을 고르거나 테스트를 시작한다. 미적분학은 이중적분, 그린정리, 삼중적분, 기타 단원별로 문제 카드가 나열되고 정답 보기와 풀이 핵심 보기 버튼으로 답을 펼친다. 테스트 메뉴에서는 사지선다 점수 게임으로 문제를 풀며 제한 시간, 연속 정답 보너스, 최고 점수, 오답 다시 풀기가 있다.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <style>
   :root{color-scheme:light;--bg:#f6f7fb;--card:#fff;--text:#1f2937;--muted:#6b7280;--line:#e5e7eb;--accent:#4f46e5;--accent-soft:#eef2ff;--ok:#059669;--ok-soft:#ecfdf5;--bad:#dc2626;--bad-soft:#fef2f2}
@@ -13,6 +13,23 @@
   body{margin:0;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.7}
   header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
   header h1{font-size:1.15rem;margin:0 auto 0 0}
+  .homebtn{font:inherit;font-weight:700;border:0;background:none;padding:0;cursor:pointer;color:var(--text)}
+  .navback{color:var(--accent)!important;font-weight:700}
+  .home{max-width:1120px;margin:0 auto;padding:24px 20px 8px}
+  .home h2{margin:0;font-size:1.6rem}.home .lead{margin:2px 0 0;color:var(--muted)}
+  .sec{font-size:1rem;margin:26px 0 10px;padding-left:10px;border-left:4px solid var(--accent)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .pick{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font:inherit;color:var(--text);cursor:pointer;min-height:96px}
+  .pick:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
+  .pick b{font-size:1.08rem}
+  .pick small{color:var(--muted);font-size:.85rem;line-height:1.4}
+  .pick .cnt{margin-top:auto;font-size:.78rem;padding:1px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:700}
+  .pick:disabled{cursor:default;opacity:.6}
+  .pick:disabled .cnt{background:var(--line);color:var(--muted)}
+  .pick.test{flex-direction:row;align-items:center;gap:16px;min-height:0;border-color:var(--accent);padding:18px 20px;width:100%}
+  .pick.test .ico{font-size:2rem}
+  .pick.test b{font-size:1.2rem}
+  .chip:disabled{opacity:.45;cursor:default}
   .hbtn,input{font:inherit;font-size:.9rem;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text)}
   .hbtn{cursor:pointer}.hbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
   #search{width:200px}
@@ -99,16 +116,18 @@
     .choices{grid-template-columns:minmax(0,1fr)}
     .hud{top:0;position:sticky}
     footer{padding:0 12px 32px}
+    .home{padding:18px 12px 8px}.pick{padding:12px 14px;min-height:88px}
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>📚 미분적분학 기출</h1>
+  <h1><button type="button" id="home" class="homebtn">📚 임용 수학 기출</button></h1>
   <input id="search" placeholder="문제 검색…" aria-label="문제 검색">
   <button class="hbtn" id="toggleAll" type="button">풀이 모두 펼치기</button>
 </header>
-<div class="layout">
+<section id="homeView" class="home" hidden></section>
+<div class="layout" id="layout">
   <nav id="nav"></nav>
   <main id="main"></main>
 </div>
@@ -192,7 +211,24 @@ const top=p=>`<div class="card-top"><span class="num">${p.n}.</span><span class=
 
 /* ---------- 화면 상태 ---------- */
 const $n=document.getElementById('nav'),$m=document.getElementById('main'),$s=document.getElementById('search'),$all=document.getElementById('toggleAll');
-const st={view:'전체',q:'',allOpen:false};
+const st={view:'home',q:'',allOpen:false};
+/* 과목 목록: 문제가 있는 과목만 n이 0보다 큼 */
+const SUBJ=[
+ {k:'calc',name:'미적분학',sub:'이중적분 · 그린정리 · 삼중적분',n:P.length},
+ {k:'anal',name:'해석학',sub:'수열 · 연속 · 미분 · 리만적분',n:0},
+ {k:'alg',name:'현대대수',sub:'군 · 환 · 체',n:0},
+ {k:'top',name:'위상수학',sub:'위상공간 · 연결성 · 컴팩트성',n:0},
+ {k:'cplx',name:'복소해석학',sub:'해석함수 · 복소적분 · 유수',n:0},
+ {k:'dg',name:'미분기하학',sub:'곡선 · 곡면 · 곡률',n:0},
+ {k:'nt',name:'정수론',sub:'합동식 · 원시근 · 이차잉여',n:0},
+ {k:'la',name:'선형대수',sub:'벡터공간 · 선형사상 · 고윳값',n:0},
+ {k:'disc',name:'이산수학',sub:'경우의 수 · 그래프',n:0},
+ {k:'prob',name:'확률 및 통계',sub:'확률분포 · 추정 · 검정',n:0}];
+const $h=document.getElementById('homeView'),$lay=document.getElementById('layout');
+const renderHome=()=>{
+ $h.innerHTML=`<h2>무엇을 할까요?</h2><p class="lead">과목을 골라 문제와 답을 보거나, 테스트로 점수를 겨뤄 보세요.</p>
+ <h3 class="sec">과목</h3><div class="grid">${SUBJ.map(x=>`<button class="pick" type="button" data-s="${x.k}"${x.n?'':' disabled'}><b>${x.name}</b><small>${x.sub}</small><span class="cnt">${x.n?x.n+'문제':'준비 중'}</span></button>`).join('')}</div>
+ <h3 class="sec">테스트</h3><button class="pick test" type="button" data-s="test"><span class="ico">🎯</span><span><b>테스트 시작하기</b><br><small>과목과 범위를 골라 사지선다 점수 게임으로 풀어요 · 제한 시간 · 연속 정답 보너스 · 최고 점수</small></span></button>`};
 const opened={answer:new Set(),solution:new Set()};
 const fit=root=>{root.querySelectorAll('.katex-display').forEach(d=>{if(!d.offsetParent)return;d.style.fontSize='';const av=d.clientWidth,w=d.firstElementChild.scrollWidth;if(w>av)d.style.fontSize=Math.max(.7,av/w-.01)+'em'})};
 const math=el=>{tex(el);fit(el)};
@@ -200,9 +236,11 @@ window.addEventListener('resize',()=>{clearTimeout(window.__rt);window.__rt=setT
 
 const renderNav=()=>{
  const cnt=u=>P.filter(p=>p.u===u).length;
- $n.innerHTML=`<p class="navtitle">단원</p>`+[['전체','26문제 · 단원 순서'],...UNITS.map(u=>[u,`${cnt(u)}문제`])].map(([v,s])=>`<button type="button" data-v="${v}" class="${st.view===v?'active':''}">${v}<small>${s}</small></button>`).join('')
-  +`<p class="navtitle gap">연습</p><button type="button" data-v="test" class="${st.view==='test'?'active':''}">🎯 테스트<small>사지선다 점수 게임</small></button>`;
- const lt=st.view==='test';$s.hidden=lt;$all.hidden=lt};
+ const back=`<button type="button" data-v="home" class="navback">← 처음 화면</button>`;
+ if(st.view==='test'){$n.innerHTML=back+`<p class="navtitle gap">연습</p><button type="button" data-v="test" class="active">🎯 테스트<small>사지선다 점수 게임</small></button>`;$s.hidden=true;$all.hidden=true;return}
+ $n.innerHTML=back+`<p class="navtitle gap">미적분학 단원</p>`+[['전체','26문제 · 단원 순서'],...UNITS.map(u=>[u,`${cnt(u)}문제`])].map(([v,s])=>`<button type="button" data-v="${v}" class="${st.view===v?'active':''}">${v}<small>${s}</small></button>`).join('')
+  +`<p class="navtitle gap">연습</p><button type="button" data-v="test">🎯 테스트<small>사지선다 점수 게임</small></button>`;
+ $s.hidden=false;$all.hidden=false};
 
 /* ---------- 문제·답 ---------- */
 const match=p=>{const q=st.q.trim().toLowerCase();return !q||[p.n,p.u,p.y,p.q].join(' ').toLowerCase().includes(q)};
@@ -212,7 +250,7 @@ const card=p=>{const oa=opened.answer.has(p.id),os=opened.solution.has(p.id);ret
  <div class="reveal solution${os?' show':''}"><span class="label">💡 풀이 핵심</span><div class="txt">${p.h}</div></div></div>`};
 const renderList=()=>{
  const units=st.view==='전체'?UNITS:[st.view];
- const head=st.view==='전체'?['전체 문제','미분적분학 기출 26문항 · 이중적분, 그린정리, 삼중적분, 기타']:[st.view,`${P.filter(p=>p.u===st.view).length}문항`];
+ const head=st.view==='전체'?['미적분학 전체','기출 26문항 · 이중적분, 그린정리, 삼중적분, 기타']:[st.view,`${P.filter(p=>p.u===st.view).length}문항`];
  let h=`<div class="lesson-head"><h2>${head[0]}</h2><p>${head[1]}</p></div>`;
  const body=units.map(u=>{const g=P.filter(p=>p.u===u&&match(p));return g.length?(st.view==='전체'?`<h3 class="group-title">${u} (${g.length})</h3>`:'')+g.map(card).join(''):''}).join('');
  $m.innerHTML=h+(body||'<div class="empty">조건에 맞는 문제가 없어요.</div>');
@@ -223,7 +261,7 @@ const syncAll=()=>{const vis=P.filter(p=>(st.view==='전체'||p.u===st.view)),al
 const BKEY='imyong-calc-best';
 let best={};try{best=JSON.parse(localStorage.getItem(BKEY))||{}}catch(e){best={}}
 const saveBest=()=>{try{localStorage.setItem(BKEY,JSON.stringify(best))}catch(e){}};
-const opt={range:'전체',count:10,limit:90};
+const opt={subj:'calc',range:'전체',count:10,limit:90};
 let T=null,tick=null;
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const bkey=()=>`${opt.range}|${opt.count}|${opt.limit}`;
@@ -234,6 +272,7 @@ const drawSetup=()=>{stopTick();T=null;
  const pool=P.filter(p=>opt.range==='전체'||p.u===opt.range).length,b=best[bkey()];
  $m.innerHTML=`<div class="lesson-head"><h2>🎯 테스트</h2><p>보기 4개 중 정답을 고르는 점수 게임</p></div>
  <div class="card"><div class="opts">
+  <div><div class="lab">과목</div><div class="chips" style="margin:0">${SUBJ.map(x=>`<button class="chip ${opt.subj===x.k?'on':''}" type="button" data-o="subj" data-v="${x.k}"${x.n?'':' disabled title="준비 중"'}>${x.name}${x.n?'':'<span>준비 중</span>'}</button>`).join('')}</div></div>
   ${seg('range',[['전체',`전체<span>26</span>`],...UNITS.map(u=>[u,`${u}<span>${P.filter(p=>p.u===u).length}</span>`])],opt.range,'범위')}
   ${seg('count',[[5,'5문항'],[10,'10문항'],[0,'전부']],opt.count,'문항 수')}
   ${seg('limit',[[0,'없음'],[60,'1분'],[90,'1분 30초'],[180,'3분']],opt.limit,'문항당 제한 시간')}
@@ -283,14 +322,19 @@ const drawResult=()=>{stopTick();const n=T.qs.length,c=T.log.filter(l=>l.ok).len
  math($m);window.scrollTo({top:0})};
 
 /* ---------- 이벤트 ---------- */
-const go=v=>{stopTick();st.view=v;renderNav();if(v==='test')drawSetup();else{T=null;renderList();syncAll()}window.scrollTo(0,0)};
+const go=v=>{stopTick();st.view=v;const home=v==='home';$h.hidden=!home;$lay.hidden=home;
+ if(home){T=null;$s.hidden=true;$all.hidden=true;renderHome();try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+ else{renderNav();if(v==='test'){drawSetup();location.hash='test'}else{T=null;renderList();syncAll();location.hash='calc'}}
+ window.scrollTo(0,0)};
+$h.addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;go(b.dataset.s==='test'?'test':'전체')});
+document.getElementById('home').addEventListener('click',()=>go('home'));
 $n.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
 $s.addEventListener('input',e=>{st.q=e.target.value;renderList()});
 $all.addEventListener('click',()=>{const vis=P.filter(p=>st.view==='전체'||p.u===st.view),open=!st.allOpen;vis.forEach(p=>['answer','solution'].forEach(t=>open?opened[t].add(p.id):opened[t].delete(p.id)));renderList();syncAll()});
 $m.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.t){const cd=b.closest('.card'),id=cd.dataset.id,t=b.dataset.t,box=cd.querySelector('.reveal.'+t),show=box.classList.toggle('show');
   show?opened[t].add(id):opened[t].delete(id);b.classList.toggle('on',show);b.textContent=(t==='answer'?'정답 ':'풀이 핵심 ')+(show?'숨기기':'보기');if(show)fit(box);if(st.view!=='test')syncAll();return}
- if(b.dataset.o){opt[b.dataset.o]=b.dataset.o==='range'?b.dataset.v:+b.dataset.v;drawSetup();return}
+ if(b.dataset.o){opt[b.dataset.o]=(b.dataset.o==='range'||b.dataset.o==='subj')?b.dataset.v:+b.dataset.v;drawSetup();return}
  if(b.id==='go'||b.id==='again')return start();
  if(b.id==='again-miss')return start(T.missIds);
  if(b.id==='setup')return drawSetup();
@@ -298,7 +342,7 @@ $m.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.id==='next'){if(T.i<T.qs.length-1){T.i++;drawQ();window.scrollTo({top:0})}else drawResult()}});
 document.addEventListener('keydown',e=>{if(st.view!=='test'||!T||e.target.closest('input,textarea'))return;
  if(T.picked===null&&/^[1-4]$/.test(e.key)&&T.qs[T.i])pick(+e.key-1)});
-go(location.hash==='#test'?'test':'전체');
+go(location.hash==='#test'?'test':location.hash==='#calc'?'전체':'home');
 }
 </script>
 </body>
