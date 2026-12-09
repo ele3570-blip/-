@@ -257,6 +257,9 @@ def sections(pn):
     ss=_sections0(pn)
     if ss and ss[0]['head']=='' and ss[0]['kind']=='orange' and pn>1 and not any(x['kind']=='panel' for x in ss):
         prev=_sections0(pn-1) if tbrect(pn-1) else []
+        fresh=[x for x in ss[1:] if pn%2==1 and x['col']==1 and x['head'] and '(계속)' not in x['head']]
+        if fresh and (fresh[0]['kind']=='skip' or re.sub(r'\(계속\)','',fresh[0]['head']) in ('배운내용확인하기풀이','단원마무리하기풀이','교구&공학도구지도방법','스스로돌아보기지도방법','창의UP프로젝트지도방법')):
+            ss[0]['kind']='skip'; ss[0]['head']=fresh[0]['head']+'(계속)'; prev=[]
         if prev:
             k=prev[-1]['kind']
             if k!='panel': ss[0]['kind']=k; ss[0]['head']=prev[-1]['head']+'(계속)'
@@ -292,3 +295,24 @@ def sections(pn):
                     else: ss.remove(F)
     _SEC2[pn]=ss
     return ss
+_sections2 = sections
+_SEC3={}
+def sections(pn):
+    if pn in _SEC3: return _SEC3[pn]
+    ss=_sections2(pn)
+    for s in ss:
+        if s['r'].y1>733: s['r'].y1=733
+    ss=[s for s in ss if s['r'].height>4]
+    _SEC3[pn]=ss; return ss
+_sections3 = sections
+_SEC4={}
+def sections(pn):
+    if pn in _SEC4: return _SEC4[pn]
+    ss=_sections3(pn); bc = 1 if pn%2==0 else 2
+    strip=[s for s in ss if s['col']==0]
+    if strip and strip[-1]['kind']=='panel':
+        S=strip[-1]
+        for F in ss:
+            if F['col']==bc and F['head'].endswith('(계속)') and F['r'].y0-S['r'].y1<30 and abs(F['r'].x0-S['r'].x0)<15:
+                F['kind']='panel'
+    _SEC4[pn]=ss; return ss

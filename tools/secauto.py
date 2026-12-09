@@ -50,6 +50,11 @@ def note_list(pn):
     if _DROPOPEN and pn==last: r=[n for n in r if not n['head'].startswith('생각열기')]
     return r
 header(f'{roman} {idx}. {subtitle(first)}', f'22개정 미래엔 중학교 수학1 · 지도서 {a}~{last}쪽', notes=panel_rect(first), hand='유의점 먼저 확인!')
+MEMOS={('Ⅱ.',3):{126:[('pen','덧셈 원리 발견 발문 (15개정 단권화)'),
+    ('nr','T: 부호가 항상 음수가 나오는 걸까요?  S: 왼쪽, 오른쪽 중 더 많이 간 쪽의 부호를 따를 것 같아요.'),
+    ('nr','T: 그럼 부호 뒤에 오는 수는?  S: 두 수가 이동한 거리를 빼면 될 것 같아요.'),
+    ('nr','T: 절댓값으로 표현해 볼까요?  S: 절댓값이 큰 수의 부호를, 두 절댓값의 차에 붙여요.')]}}
+for _pn,_ls in MEMOS.get((roman,idx),{}).items(): HOOK.setdefault(_pn,[]).append(lambda _ls=_ls: memo(_ls))
 for pn in range(a, last+1): emit_page(pn)
 out.save(dst, garbage=4, deflate=True)
 print(dst.split('/')[-1], len(out),'pages', 'last', state['col'], round(state['y']))

@@ -18,14 +18,18 @@ c0,m0=mk(123,0); c1,m1=mk(123,1)
 heading('수의 대소는 어떻게 비교할까?', need=260)
 side=[n for n in NL[123] if n['color']=='purple']; wide=[n for n in NL[123] if n['color']!='purple']
 row(123, (c0[0],c0[1],c1[2],c1[3]), notes=side, marks=m0+m1, pad=3)
-w0=wide[0]; h0=pymupdf.Rect(w0['src'][1]).height
-put(w0, min(0.62,(PH-M-state['y']-6)/h0))
-print('left end', state['col'], round(state['y']))
+w0=wide[0]; w1=wide[1]
+c0r=pymupdf.Rect(w0['src'][1]); c1r=pymupdf.Rect(w1['src'][1])
+room=PH-M-state['y']-6
+sc=min((COLW-8)/(c0r.width+c1r.width), room/max(c0r.height,c1r.height))
+print('pair scale', round(sc,3))
+y0=state['y']; x=colx()
+r0=place_note(state['page'], x, y0, dict(w0,maxs=sc), 999)
+place_note(state['page'], r0.x1+4, y0, dict(w1,maxs=sc), 999)
 state.update(col=1, y=HB[id(state['page'])])
-put(wide[1], 0.5)
 c,m=mk(124,0)
-row(124, c, notes=NL[124], marks=m, pad=3)
-n=NL[125][0]; h=pymupdf.Rect(n['src'][1]).height; w=pymupdf.Rect(n['src'][1]).width
+row(124, c, notes=[n for n in NL[124] if n['color']=='purple'], marks=m, pad=3)
+n=[n for n in NL[124] if n['color']!='purple'][0]; h=pymupdf.Rect(n['src'][1]).height; w=pymupdf.Rect(n['src'][1]).width
 put(n, min(0.75,(COLW-4)/w,(PH-M-state['y']-6)/h))
 print('end', state['col'], round(state['y']), len(out))
 out.save('/tmp/claude-0/s/770877730003/scratchpad/s2/ii2m.pdf', garbage=3, deflate=True); print(len(out),'pages')

@@ -190,3 +190,29 @@ def kim(src, no, conds, mats, script, mscale=0.6):
 # 강사 문제·수업실연 메모 칸은 넣지 않음
 def kim(*a, **k): pass
 def green(*a, **k): pass
+def segs(pno, clip, gap=22):
+    p=SRC[pno-1]; clip=pymupdf.Rect(clip); ys=[]
+    for b in p.get_text('dict')['blocks']:
+        r=pymupdf.Rect(b['bbox'])
+        if r.intersects(clip) and r.height<clip.height*0.9: ys.append((max(r.y0,clip.y0),min(r.y1,clip.y1)))
+    for d in p.get_drawings():
+        r=d['rect']&clip
+        if r.is_empty or r.width<1 and r.height<1: continue
+        if r.height>clip.height*0.9 or (r.width>clip.width*0.9 and r.height>clip.height*0.5): continue
+        ys.append((r.y0,r.y1))
+    ys.sort(); out=[]
+    for a,b in ys:
+        if out and a-out[-1][1]<gap: out[-1][1]=max(out[-1][1],b)
+        else: out.append([a,b])
+    if not out: return [clip]
+    out[0][0]=clip.y0; out[-1][1]=clip.y1
+    return [pymupdf.Rect(clip.x0,a-3 if i else a,clip.x1,b+3 if i<len(out)-1 else b) for i,(a,b) in enumerate(out)]
+def place_compact(pg, x, y, n, maxw, gap=22):
+    pno, clip, col = n['src'][0], pymupdf.Rect(n['src'][1]), n['color']
+    s = min(maxw/clip.width, n.get('maxs', NMAX)); yy=y+2
+    for r in segs(pno, clip, gap):
+        h=r.height*s; pg.show_pdf_page(pymupdf.Rect(x+2,yy,x+2+clip.width*s,yy+h), SRC, pno-1, clip=r); yy+=h
+    R=pymupdf.Rect(x, y, x+4+clip.width*s, yy+2); box(pg, R, C[col], w=2.0); return R
+def compact_h(n, maxw, gap=22):
+    clip=pymupdf.Rect(n['src'][1]); s=min(maxw/clip.width, n.get('maxs', NMAX))
+    return sum(r.height for r in segs(n['src'][0], clip, gap))*s+4
