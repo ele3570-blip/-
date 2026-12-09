@@ -155,6 +155,7 @@ const P = [
  {id:'7',u:'이중적분',y:'2024',q:R`좌표평면의 영역 $$D(t)=\{(x,y)\mid x\ge0,\ y\ge0,\ x^2+y^2\le1,\ x+y\ge t\}\quad(0\le t\le1)$$ 과 함수 $f(x,y)=\sqrt{|8x^2+8y^2-1|}$에 대하여 $g(t)=\displaystyle\iint_{D(t)}f(x,y)\,dx\,dy$라 하자. $g(0)$과 $g'\!\left(\frac12\right)$의 값을 풀이 과정과 함께 쓰시오.`,a:R`$g(0)=\dfrac{(1+7\sqrt7)\pi}{48},\quad g'\!\left(\tfrac12\right)=-\dfrac14$`,h:R`$g(0)=\frac\pi2\int_0^1 r\sqrt{|8r^2-1|}\,dr$. $g'(t)=-\int_0^t f(x,t-x)\,dx$, $t=\frac12$에서 $f=|4x-1|$`},
  {id:'8',u:'이중적분',y:'2019',q:R`좌표평면에서 자연수 $n$에 대하여 영역 $D_n$이 $D_n=\{(x,y)\in\mathbb R^2\mid (x-y)^2+x^2\le n\}$일 때, 다음 극한값을 구하시오. $$\lim_{n\to\infty}\iint_{D_n} e^{-\lfloor (x-y)^2+x^2\rfloor}\,dx\,dy$$ (단, $\lfloor x\rfloor$는 $x$보다 크지 않은 최대 정수이다.)`,a:R`$\dfrac{\pi e}{e-1}$`,h:R`$u=x,\ v=x-y$ ($|J|=1$) → 고리 $k\le r^2<k+1$의 넓이는 $\pi$: $\sum_{k\ge0}\pi e^{-k}$`},
  {id:'9',u:'이중적분',y:'2022',q:R`실수 $t$에 대하여 $$g(t)=\frac1\pi\iint_D (x^2+y^2+1)^t\,dx\,dy$$ 라 할 때, $g(-2)$와 $\displaystyle\lim_{t\to0} g(t)^{\frac1t}$의 값을 순서대로 쓰시오. (단, $D=\{(x,y)\in\mathbb R^2: x^2+y^2\le1\}$이다.)`,a:R`$\dfrac12,\quad \dfrac4e$`,h:R`$g(t)=\int_1^2 u^t\,du$. 극한은 $\exp\!\big(g'(0)\big)=\exp\!\int_1^2\ln u\,du=e^{2\ln2-1}$`},
+ {id:'2027A-2',u:'이중적분',y:'2027 A형 2번',q:R`다음 두 적분의 값을 구하여 순서대로 쓰시오. $$A=\int_0^\infty\!\int_0^\infty\frac{1}{(1+x^2+y^2)^2}\,dx\,dy,$$ $$B=\int_0^\infty\!\int_{-\infty}^{\infty} y\,e^{-x^2-y^2}\,dx\,dy$$`,a:R`$A=\dfrac{\pi}{4},\quad B=\dfrac{\sqrt\pi}{2}$`,h:R`$A$: 제1사분면 극좌표 $\int_0^{\pi/2}\!\int_0^\infty\frac{r}{(1+r^2)^2}dr\,d\theta=\frac\pi2\cdot\frac12$. $B$: 분리하면 $\int_{-\infty}^{\infty}e^{-x^2}dx\cdot\int_0^\infty ye^{-y^2}dy=\sqrt\pi\cdot\frac12$`},
  {id:'10',u:'그린정리',y:'2009',q:R`좌표평면에서 원 $x^2+y^2=4$ 위를 반시계방향으로 한 바퀴 도는 곡선을 $C$라 할 때, 선적분 $$\int_C (3+yx^2)\,dx+(2-xy^2)\,dy$$ 의 값을 구하시오.`,a:R`$-8\pi$`,h:R`$Q_x-P_y=-(x^2+y^2)$ → $-\int_0^{2\pi}\!\int_0^2 r^3\,dr\,d\theta$`},
  {id:'11',u:'그린정리',y:'2015',q:R`반시계 방향의 단순닫힌곡선(simple closed curve) $C: x^2+y^2=4$가 주어졌을 때, $$\int_C \big(e^{\sin x}-4x^2y\big)\,dx+\big(e^{\cos y}+4xy^2\big)\,dy$$ 의 값을 구하시오.`,a:R`$32\pi$`,h:R`$Q_x-P_y=4(x^2+y^2)$ → $4\int_0^{2\pi}\!\int_0^2 r^3\,dr\,d\theta$`},
  {id:'12',u:'그린정리',y:'2020',fig:FIG18,q:R`좌표평면에서 곡선 $y^3=x^2$과 직선 $y=1$로 둘러싸인 부분을 $D$라 하고 영역 $D$의 경계(boundary)를 시계반대방향으로 한 바퀴 도는 곡선을 $C$라 하자. 영역 $D$의 넓이와 선적분 $\displaystyle\int_C -y\,dx+x\,dy$의 값을 각각 구하시오.`,a:R`넓이 $\dfrac45$, 선적분 $\dfrac85$`,h:R`넓이 $=2\int_0^1(1-x^{2/3})dx$. 그린정리로 선적분 $=2\times$넓이`},
@@ -190,6 +191,7 @@ const D={
  '6':[R`$\dfrac{\pi}{4}-\dfrac14$`,R`$\dfrac{\pi}{8}-\dfrac14$`,R`$\dfrac{\pi}{2}-\dfrac34$`],
  '7':[R`$g(0)=\dfrac{(1+7\sqrt7)\pi}{48},\ g'\!\left(\tfrac12\right)=\dfrac14$`,R`$g(0)=\dfrac{(7\sqrt7-1)\pi}{48},\ g'\!\left(\tfrac12\right)=-\dfrac14$`,R`$g(0)=\dfrac{(1+7\sqrt7)\pi}{24},\ g'\!\left(\tfrac12\right)=-\dfrac12$`],
  '8':[R`$\dfrac{\pi}{e-1}$`,R`$\pi e$`,R`$\dfrac{\pi e}{e+1}$`],
+ '2027A-2':[R`$A=\dfrac{\pi}{2},\ B=\dfrac{\sqrt\pi}{2}$`,R`$A=\dfrac{\pi}{4},\ B=\sqrt\pi$`,R`$A=\dfrac{\pi}{8},\ B=\dfrac{\sqrt\pi}{4}$`],
  '9':[R`$\dfrac12,\ \dfrac e4$`,R`$\dfrac14,\ \dfrac4e$`,R`$-\dfrac12,\ 2\ln2-1$`],
  '10':[R`$8\pi$`,R`$-4\pi$`,R`$-16\pi$`],
  '11':[R`$16\pi$`,R`$64\pi$`,R`$0$`],
@@ -238,7 +240,7 @@ const renderNav=()=>{
  const cnt=u=>P.filter(p=>p.u===u).length;
  const back=`<button type="button" data-v="home" class="navback">← 처음 화면</button>`;
  if(st.view==='test'){$n.innerHTML=back+`<p class="navtitle gap">연습</p><button type="button" data-v="test" class="active">🎯 테스트<small>사지선다 점수 게임</small></button>`;$s.hidden=true;$all.hidden=true;return}
- $n.innerHTML=back+`<p class="navtitle gap">미적분학 단원</p>`+[['전체','26문제 · 단원 순서'],...UNITS.map(u=>[u,`${cnt(u)}문제`])].map(([v,s])=>`<button type="button" data-v="${v}" class="${st.view===v?'active':''}">${v}<small>${s}</small></button>`).join('')
+ $n.innerHTML=back+`<p class="navtitle gap">미적분학 단원</p>`+[['전체',`${P.length}문제 · 단원 순서`],...UNITS.map(u=>[u,`${cnt(u)}문제`])].map(([v,s])=>`<button type="button" data-v="${v}" class="${st.view===v?'active':''}">${v}<small>${s}</small></button>`).join('')
   +`<p class="navtitle gap">연습</p><button type="button" data-v="test">🎯 테스트<small>사지선다 점수 게임</small></button>`;
  $s.hidden=false;$all.hidden=false};
 
@@ -250,7 +252,7 @@ const card=p=>{const oa=opened.answer.has(p.id),os=opened.solution.has(p.id);ret
  <div class="reveal solution${os?' show':''}"><span class="label">💡 풀이 핵심</span><div class="txt">${p.h}</div></div></div>`};
 const renderList=()=>{
  const units=st.view==='전체'?UNITS:[st.view];
- const head=st.view==='전체'?['미적분학 전체','기출 26문항 · 이중적분, 그린정리, 삼중적분, 기타']:[st.view,`${P.filter(p=>p.u===st.view).length}문항`];
+ const head=st.view==='전체'?['미적분학 전체',`기출 ${P.length}문항 · 이중적분, 그린정리, 삼중적분, 기타`]:[st.view,`${P.filter(p=>p.u===st.view).length}문항`];
  let h=`<div class="lesson-head"><h2>${head[0]}</h2><p>${head[1]}</p></div>`;
  const body=units.map(u=>{const g=P.filter(p=>p.u===u&&match(p));return g.length?(st.view==='전체'?`<h3 class="group-title">${u} (${g.length})</h3>`:'')+g.map(card).join(''):''}).join('');
  $m.innerHTML=h+(body||'<div class="empty">조건에 맞는 문제가 없어요.</div>');
@@ -273,7 +275,7 @@ const drawSetup=()=>{stopTick();T=null;
  $m.innerHTML=`<div class="lesson-head"><h2>🎯 테스트</h2><p>보기 4개 중 정답을 고르는 점수 게임</p></div>
  <div class="card"><div class="opts">
   <div><div class="lab">과목</div><div class="chips" style="margin:0">${SUBJ.map(x=>`<button class="chip ${opt.subj===x.k?'on':''}" type="button" data-o="subj" data-v="${x.k}"${x.n?'':' disabled title="준비 중"'}>${x.name}${x.n?'':'<span>준비 중</span>'}</button>`).join('')}</div></div>
-  ${seg('range',[['전체',`전체<span>26</span>`],...UNITS.map(u=>[u,`${u}<span>${P.filter(p=>p.u===u).length}</span>`])],opt.range,'범위')}
+  ${seg('range',[['전체',`전체<span>${P.length}</span>`],...UNITS.map(u=>[u,`${u}<span>${P.filter(p=>p.u===u).length}</span>`])],opt.range,'범위')}
   ${seg('count',[[5,'5문항'],[10,'10문항'],[0,'전부']],opt.count,'문항 수')}
   ${seg('limit',[[0,'없음'],[60,'1분'],[90,'1분 30초'],[180,'3분']],opt.limit,'문항당 제한 시간')}
   <p class="note">출제 가능한 문제 ${pool}개${b?` · 이 설정의 최고 점수 <b>${b}점</b>`:''}<br>정답 100점 + 남은 시간 보너스(최대 50점) + 연속 정답 보너스(+10점씩, 최대 50점). 숫자 키 1~4로도 고를 수 있어요.</p>
