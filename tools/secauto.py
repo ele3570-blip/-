@@ -24,7 +24,7 @@ def standalone(n):
 exec(open('/tmp/claude-0/s/770877730003/scratchpad/s2/anchor.py').read())
 def _emit_anc(pn):
     heads=[re.sub(r'\(계속\)','',x['head']) for x in sections(pn)] if tbrect(pn) else []
-    if tbrect(pn) is None or pn in SKIPPG or any(h in ('배운내용확인하기풀이','준비학습풀이') for h in heads):
+    if not _plan_ok(pn):
         for f in HOOK.get(pn,[]): f()
         return
     emit_anchor(pn)
@@ -65,7 +65,7 @@ for _pn,_ls in MEMOS.get((roman,idx),{}).items(): HOOK.setdefault(_pn,[]).append
 def _plan_ok(pn):
     if tbrect(pn) is None or pn in SKIPPG: return False
     heads=[re.sub(r'\(계속\)','',x['head']) for x in sections(pn)]
-    if any(h in ('배운내용확인하기풀이','준비학습풀이') for h in heads): return False
+    if any(h in ('배운내용확인하기풀이','준비학습풀이') for h in heads) and not any(x['kind'] in ('purple','orange','yellow') and re.sub(r'\(계속\)','',x['head']) not in DROP for x in sections(pn)): return False
     if any(h in DROP for h in heads) and not any(x['kind']=='purple' for x in sections(pn)): return False
     return True
 if (roman,idx)==('Ⅱ.',1): PRE.setdefault(121,[]).append(lambda: state.update(col=1, y=HB.get(id(state['page']),M)) if state['col']==0 else None)
