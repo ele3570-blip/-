@@ -120,6 +120,12 @@ def emit_anchor(pn):
             hh=22 if b['name'] else 0
             rem=PH-M-state['y']-hh-6
             if rowh>rem and th<=rem and rem>150 and any(y+h<=rem for y,h,p in pos): cap=min(cap,rem)
+        if rowh>cap and pos and sum(h+3 for y,h,p in pos)<=cap:
+            # pull notes up (earlier ones may move above their anchor) so that all stay beside the textbook
+            ny=cap
+            for i in range(len(pos)-1,-1,-1):
+                y,h,p=pos[i]; y=min(y, ny-h-3); pos[i]=(y,h,p); ny=y
+            rowh=max(th, max(y+h for y,h,p in pos)+3)
         if rowh>cap:
             keep=[(y,h,p) for y,h,p in pos if y+h<=cap]; over=[p for y,h,p in pos if y+h>cap]; pos=keep
             rowh=max(th, max([y+h for y,h,p in pos], default=0))
