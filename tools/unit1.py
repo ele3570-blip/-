@@ -6,9 +6,10 @@ header('Ⅰ. 1. 소수와 합성수', SUB+' · 교과서 10~15쪽 · 지도서 8
 import os as _os
 TW=float(_os.environ.get('TW1','172')); NX=TW+5; NW=COLW-NX; NMAX=float(_os.environ.get('NM1','0.7'))
 _heading0=heading
+_line=True
 def heading(t, need=40):
     ensure(need); pg=state['page']; x=colx()
-    if state['y'] > M+5 and not (state['col']==1 and abs(state['y']-HB.get(id(pg),-99))<1):
+    if _line and state['y'] > M+5 and not (state['col']==1 and abs(state['y']-HB.get(id(pg),-99))<1):
         pg.draw_line((x, state['y']+1), (x+COLW, state['y']+1), color=(0.1,0.1,0.1), width=1)
         state['y'] += 3
     text(pg, x+3, state['y']+12, f'<{t}>', font='nr', size=11, color=C['title']); state['y'] += 16
@@ -27,14 +28,14 @@ row(90, (262,240,532,298),
            ('hl',(320,287,440,296),'hlp'), ('oval',(268,252,318,282),'purple')], pad=3)
 row(90, (262,300,532,420), notes=[N(91,(361,196,549,218),'purple'), N(91,(360,222,549,297),'pink')],
     marks=[('side','2는 짝수인 소수!\n소수: 약수 2개 / 합성수: 약수 3개 이상\n1은 약수 1개 = 소수도 합성수도 아님!','red',9)], pad=3)
-heading('소수를 찾는 방법 (에라토스테네스의 체)', need=180*TW/293+10)
-row(91, (55,76,348,254), notes=[N(90,(253,568,523,716),'orange')], pad=1)
-row(91, (55,254,348,420), notes=[N(91,(72,528,344,713),'yellow')],
+heading('소수를 찾는 방법 (에라토스테네스의 체)', need=344*TW/293+20)
+row(91, (55,76,348,420), notes=[N(90,(253,568,523,716),'orange'), N(91,(72,528,344,713),'yellow')],
     marks=[('side','제곱해서 n 이하인 소수의 배수까지만!','red',9)], pad=3)
+_line=False
 heading('수학 이야기: 더 큰 소수를 찾아서', need=118*TW/270+20)
-row(92, (262,304,532,422), notes=[N(93,(358,446,551,712),'yellow')], pad=3)
+row(92, (262,304,532,422), pad=2)
 heading('신나는 놀이 & 수학', need=418*TW/296+20)
-row(93, (52,52,348,470), notes=[N(93,(72,546,344,716),'orange')], pad=3)
+row(93, (52,52,348,470), notes=[N(93,(72,546,344,716),'orange'), N(93,(358,446,551,712),'yellow')], pad=3)
 TW=172; NX=TW+6; NW=COLW-NX; NMAX=0.7; heading=_heading0
 
 # ================= 2. 소인수분해 =================
