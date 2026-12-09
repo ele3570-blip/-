@@ -331,3 +331,18 @@ def sections(pn):
                 if L['kind']!='panel':
                     c1[0]['kind']=L['kind']; c1[0]['head']=re.sub(r'(\(계속\))+$','',L['head'])+'(계속)'; c1[0]['inh']=True
     _SEC5[pn]=ss; return ss
+# drop 배운 내용 풀이 tails mislabeled as notes, and near-empty continuation fragments
+_sections5 = sections
+_SEC6={}
+def sections(pn):
+    if pn in _SEC6: return _SEC6[pn]
+    ss=_sections5(pn); L=_lines(SRC[pn-1])
+    prev=_sections5(pn-1) if tbrect(pn-1) is not None else []
+    for s in ss:
+        if s['kind'] in ('skip','panel'): continue
+        t=''.join(l['t'] for l in L if s['r'].contains(l['bb'].tl+(1,1))).replace(' ','')
+        cont = s['head']=='' or '(계속)' in s['head']
+        if '자료집을활용' in t or '교수·학습자료집' in t: s['kind']='skip'
+        elif cont and s['col']==1 and pn%2==1 and prev and prev[-1]['kind']=='skip': s['kind']='skip'
+        elif cont and len(t)<15: s['kind']='skip'
+    _SEC6[pn]=ss; return ss
