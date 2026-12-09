@@ -38,7 +38,9 @@ def split_purple(n):
         out.append(dict(n, src=(pno,(r.x0,y0,r.x1,y1)), num=k))
     return [o for o in out if o['src'][1][3]-o['src'][1][1]>6]
 def nscale(n, w): c=pymupdf.Rect(n['src'][1]); return min(n.get('maxs',NMAX), w/c.width)
-def nheight(n, w): return compact_h(dict(n, maxs=nscale(n,w)), 9999)
+def nheight(n, w):
+    if n.get('hand'): return len(hand_lines(n['text'], n['size'], w))*n['size']*1.05+4
+    return compact_h(dict(n, maxs=nscale(n,w)), 9999)
 COLH=PH-2*M
 def page_blocks_m(pn):
     blocks=page_blocks(pn)
@@ -63,6 +65,20 @@ def page_notes(pn):
         else: out.append(n)
     return out
 ASSIGN={}
+HANDS=[]
+_PENF=pymupdf.Font(fontfile=F+'Nanum_Pen_Script.ttf')
+def hand_lines(t, size, w):
+    out=[]
+    for para in t.split('\n'):
+        cur=''
+        for ch in para:
+            if _PENF.text_length(cur+ch, size)>w and cur:
+                k=cur.rfind(' ')
+                if k>0: out.append(cur[:k]); cur=cur[k+1:]+ch
+                else: out.append(cur); cur=ch
+            else: cur+=ch
+        out.append(cur)
+    return out
 def plan_all(pages):
     pages=list(pages); BL={pn:page_blocks_m(pn) for pn in pages}
     AN={pn:[(bi,a,y) for bi,b in enumerate(BL[pn]) for a,y in tb_anchors(pn,b['clip'])] for pn in pages}
@@ -87,7 +103,10 @@ def plan_all(pages):
                             if q in AN:
                                 hit=[(bi,y) for bi,a,y in AN[q] if a[0]==k]
                                 if hit: f=(q,)+hit[0]; break
-                if f is None:
+                cont = p['head']=='' or '(계속)' in p['head'] or (p['color']=='purple' and not p.get('num'))
+                if f is None and not cont:
+                    lb=len(BL[pn])-1; f=(pn,lb,BL[pn][lb]['clip'][3]); anc=False
+                elif f is None:
                     f=last if last[0]>=pn-1 else (pn,0,BL[pn][0]['clip'][1]); anc=False
                     if f[0]<pn and False: pass
                 else: anc=True
@@ -96,6 +115,14 @@ def plan_all(pages):
                 if anc: lastnum=p.get('num') or 0
                 ASSIGN.setdefault((f[0],f[1]),[]).append(((f[2],seq),dict(p, _n=lastnum),anc))
         if last[0]<pn: last=(pn,0,BL[pn][0]['clip'][1])
+    for hd in HANDS:
+        if hd['pn'] not in BL: continue
+        bl=BL[hd['pn']]; bi=0
+        for i,b in enumerate(bl):
+            if b['clip'][1]-2<=hd['y']<=b['clip'][3]: bi=i
+        if hd['y']<bl[0]['clip'][1]: bi=0
+        seq+=1
+        ASSIGN.setdefault((hd['pn'],bi),[]).append(((max(hd['y'],bl[bi]['clip'][1]),seq),dict(hd, hand=True, color=hd['color'], head='', _n=99),True))
     for k in ASSIGN:
         L=sorted(ASSIGN[k], key=lambda t:(t[0][0], t[0][1]))
         ch=True
@@ -134,6 +161,10 @@ def emit_anchor(pn):
         x0=colx(); y0=state['y']
         _row0(pn, b['clip'], notes=[], marks=b['marks'], pad=0)
         for y,h,p in pos:
+            if p.get('hand'):
+                for li,line in enumerate(hand_lines(p['text'], p['size'], W)):
+                    text(state['page'], x0+NX+2, y0+y+p['size']*0.95+li*p['size']*1.05, line, size=p['size'], color=C[p['color']])
+                continue
             place_compact(state['page'], x0+NX, y0+y, dict(p, maxs=nscale(p,W)), 9999)
         state['y']=y0+rowh+5
         for p in over:

@@ -148,7 +148,7 @@ def note_list(pn):
     out=[]
     for s in secs:
         if haspanel and s['head']=='' and s['col']==0: continue
-        if s['kind']=='yellow' and re.sub(r'\(계속\)','',s['head']) in ('하','중','하중'): continue
+        pass  # 수준별 지도 자료(상·중·하)는 모두 포함
         if s['r'].height<26 and s['head'] in ('본문설명','수준별지도자료',''): s['stub']=True
         out.append(s)
     res=[]; carry=None
@@ -324,7 +324,7 @@ def sections(pn):
     ss=_sections4(pn)
     if pn%2==1 and tbrect(pn-1) is not None:
         c1=[s for s in ss if s['col']==1]
-        if c1 and (c1[0]['head']=='' or c1[0]['head'].startswith('(계속)') or (c1[0]['head'].endswith('(계속)') and c1[0]['kind']=='purple')):
+        if c1 and (c1[0]['head']=='' or c1[0]['head'].startswith('(계속)') or (c1[0]['head'].endswith('(계속)') and (c1[0]['kind']=='purple' or c1[0]['kind']==sections(pn-1)[-1]['kind'] if sections(pn-1) else False))):
             prev=sections(pn-1)
             if prev:
                 L=prev[-1]

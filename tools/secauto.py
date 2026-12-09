@@ -32,7 +32,7 @@ _emit0=_emit_anc if _os.environ.get('ANCHOR','1')=='1' else emit_page
 def emit_page(pn):
     if tbrect(pn) is None: return
     heads=[re.sub(r'\(계속\)','',x['head']) for x in sections(pn)]
-    if any(h in DROP for h in heads) and not any(x['kind']=='purple' for x in sections(pn)):
+    if pn not in FORCE and any(h in DROP for h in heads) and not any(x['kind']=='purple' for x in sections(pn)):
         for n in note_list(pn):
             if re.sub(r'\(계속\)','',n['head']) not in DROP and not n['head'].startswith('(계속)') and n['head']!='': standalone(n)
         return
@@ -63,12 +63,22 @@ MEMOS={('Ⅱ.',3):{126:[('pen','덧셈 원리 발견 발문 (15개정 단권화)
     ('nr','T: 절댓값으로 표현해 볼까요?  S: 절댓값이 큰 수의 부호를, 두 절댓값의 차에 붙여요.')]}}
 for _pn,_ls in MEMOS.get((roman,idx),{}).items(): HOOK.setdefault(_pn,[]).append(lambda _ls=_ls: memo(_ls))
 def _plan_ok(pn):
+    if pn in FORCE: return True
     if tbrect(pn) is None or pn in SKIPPG: return False
     heads=[re.sub(r'\(계속\)','',x['head']) for x in sections(pn)]
     if any(h in ('배운내용확인하기풀이','준비학습풀이') for h in heads) and not any(x['kind'] in ('purple','orange','yellow') and re.sub(r'\(계속\)','',x['head']) not in DROP for x in sections(pn)): return False
     if any(h in DROP for h in heads) and not any(x['kind']=='purple' for x in sections(pn)): return False
     return True
-if (roman,idx)==('Ⅱ.',1): PRE.setdefault(121,[]).append(lambda: state.update(col=1, y=HB.get(id(state['page']),M)) if state['col']==0 else None)
+FORCE=set(); CROP={}
+if (roman,idx)==('Ⅰ.',1):
+    FORCE.add(92); CROP[92]=[dict(clip=(262,304,534,422), name='수학 이야기: 더 큰 소수를 찾아서', marks=[])]
+_pbc=page_blocks
+def page_blocks(pn): return CROP[pn] if pn in CROP else _pbc(pn)
+COLBREAK={('Ⅱ.',1):121, ('Ⅱ.',3):132}
+if (roman,idx) in COLBREAK: PRE.setdefault(COLBREAK[(roman,idx)],[]).append(lambda: state.update(col=1, y=HB.get(id(state['page']),M)) if state['col']==0 else None)
+if roman=='Ⅰ.':
+    import json as _json
+    HANDS[:]=_json.load(open('/tmp/claude-0/s/770877730003/scratchpad/s2/hand_'+{1:'unit1',2:'sec2',3:'sec3'}[idx]+'.json'))
 if _emit0 is _emit_anc: plan_all([p for p in range(a,last+1) if _plan_ok(p)])
 for pn in range(a, last+1): emit_page(pn)
 out.save(dst, garbage=4, deflate=True)
