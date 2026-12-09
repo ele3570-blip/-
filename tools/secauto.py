@@ -6,7 +6,7 @@ _line=True
 import os as _os
 TW=float(_os.environ.get('TW1','172')); NX=TW+6; NW=COLW-NX; NMAX=float(_os.environ.get('NM1','0.7'))
 def heading(t, need=40):
-    need=min(need, 200)
+    need=min(need, PH-2*M-30)
     ensure(need); pg=state['page']; x=colx()
     if _line and state['y'] > M+5 and not (state['col']==1 and abs(state['y']-HB.get(id(pg),-99))<1):
         pg.draw_line((x, state['y']+1), (x+COLW, state['y']+1), color=(0.1,0.1,0.1), width=1)
@@ -21,7 +21,14 @@ def standalone(n):
     c=pymupdf.Rect(n['src'][1]); s=min((COLW-4)/c.width, 0.62); ensure(c.height*s+8)
     r=place_note(state['page'], colx(), state['y'], n, COLW-4) if False else None
     nn=dict(n, maxs=0.62); r=place_note(state['page'], colx(), state['y'], nn, COLW-4); state['y']=r.y1+5
-_emit0=emit_page
+exec(open('/tmp/claude-0/s/770877730003/scratchpad/s2/anchor.py').read())
+def _emit_anc(pn):
+    heads=[re.sub(r'\(계속\)','',x['head']) for x in sections(pn)] if tbrect(pn) else []
+    if tbrect(pn) is None or pn in SKIPPG or any(h in ('배운내용확인하기풀이','준비학습풀이') for h in heads):
+        for f in HOOK.get(pn,[]): f()
+        return
+    emit_anchor(pn)
+_emit0=_emit_anc if _os.environ.get('ANCHOR','1')=='1' else emit_page
 def emit_page(pn):
     if tbrect(pn) is None: return
     heads=[re.sub(r'\(계속\)','',x['head']) for x in sections(pn)]

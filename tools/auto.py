@@ -316,3 +316,18 @@ def sections(pn):
             if F['col']==bc and F['head'].endswith('(계속)') and F['r'].y0-S['r'].y1<30 and abs(F['r'].x0-S['r'].x0)<15:
                 F['kind']='panel'
     _SEC4[pn]=ss; return ss
+# odd page: first bottom-left section without its own heading continues the previous page's last section
+_sections4 = sections
+_SEC5={}
+def sections(pn):
+    if pn in _SEC5: return _SEC5[pn]
+    ss=_sections4(pn)
+    if pn%2==1 and tbrect(pn-1) is not None:
+        c1=[s for s in ss if s['col']==1]
+        if c1 and (c1[0]['head']=='' or c1[0]['head'].startswith('(계속)') or (c1[0]['head'].endswith('(계속)') and c1[0]['kind']=='purple')):
+            prev=sections(pn-1)
+            if prev:
+                L=prev[-1]
+                if L['kind']!='panel':
+                    c1[0]['kind']=L['kind']; c1[0]['head']=re.sub(r'(\(계속\))+$','',L['head'])+'(계속)'; c1[0]['inh']=True
+    _SEC5[pn]=ss; return ss
