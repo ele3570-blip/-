@@ -62,6 +62,14 @@ MEMOS={('Ⅱ.',3):{126:[('pen','덧셈 원리 발견 발문 (15개정 단권화)
     ('nr','T: 그럼 부호 뒤에 오는 수는?  S: 두 수가 이동한 거리를 빼면 될 것 같아요.'),
     ('nr','T: 절댓값으로 표현해 볼까요?  S: 절댓값이 큰 수의 부호를, 두 절댓값의 차에 붙여요.')]}}
 for _pn,_ls in MEMOS.get((roman,idx),{}).items(): HOOK.setdefault(_pn,[]).append(lambda _ls=_ls: memo(_ls))
+def _plan_ok(pn):
+    if tbrect(pn) is None or pn in SKIPPG: return False
+    heads=[re.sub(r'\(계속\)','',x['head']) for x in sections(pn)]
+    if any(h in ('배운내용확인하기풀이','준비학습풀이') for h in heads): return False
+    if any(h in DROP for h in heads) and not any(x['kind']=='purple' for x in sections(pn)): return False
+    return True
+if (roman,idx)==('Ⅱ.',1): PRE.setdefault(121,[]).append(lambda: state.update(col=1, y=HB.get(id(state['page']),M)) if state['col']==0 else None)
+if _emit0 is _emit_anc: plan_all([p for p in range(a,last+1) if _plan_ok(p)])
 for pn in range(a, last+1): emit_page(pn)
 out.save(dst, garbage=4, deflate=True)
 print(dst.split('/')[-1], len(out),'pages', 'last', state['col'], round(state['y']))

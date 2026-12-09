@@ -92,7 +92,7 @@ def row(pno, clip, notes=(), marks=(), below=(), pad=6):
         k = m[0]
         if k == 'hl': pg.draw_rect(TR(m[1]), color=None, fill=C[m[2] if len(m)>2 else 'hl'], fill_opacity=0.38)
         elif k == 'box': box(pg, TR(m[1]), C['blue'], w=2.0)
-        elif k == 'badge': badge(pg, *T(*m[1]), m[2])
+        elif k == 'badge': pass
         elif k == 'oval': pg.draw_oval(TR(m[1]), color=C[m[2] if len(m)>2 else 'red'], width=1.0)
         elif k == 'ul': a, b = T(m[1][0], m[1][1]), T(m[1][2], m[1][1]); pg.draw_line(a, b, color=C['red'], width=1.0)
         elif k == 'strike': a, b = T(m[1][0], m[1][1]), T(m[1][2], m[1][1]); pg.draw_line(a, b, color=(0,0,0), width=1.2)

@@ -7,7 +7,7 @@ def note_key(n):
         if k in h: return v
     return None
 def tb_anchors(pn, clip):
-    clip=pymupdf.Rect(clip); A=[]
+    clip=pymupdf.Rect(clip)+(-5,0,4,0); A=[]
     for l in _lines(SRC[pn-1]):
         if not clip.contains(l['bb'].tl+(0.5,0.5)): continue
         for sp in l['sp']:
@@ -40,52 +40,86 @@ def split_purple(n):
 def nscale(n, w): c=pymupdf.Rect(n['src'][1]); return min(n.get('maxs',NMAX), w/c.width)
 def nheight(n, w): return compact_h(dict(n, maxs=nscale(n,w)), 9999)
 COLH=PH-2*M
-def emit_anchor(pn, extra=()):
-    for f in PRE.get(pn,[]): f()
+def page_blocks_m(pn):
     blocks=page_blocks(pn)
     if len(blocks)>1 and blocks[0]['name'] is None and blocks[0]['clip'][3]-blocks[0]['clip'][1]<90:
         b0,b1=blocks[0],blocks[1]; b1=dict(b1, clip=(b0['clip'][0],b0['clip'][1],*b1['clip'][2:]), marks=b0['marks']+b1['marks']); blocks=[b1]+blocks[2:]
-    notes=list(extra)+[n for n in note_list(pn) if not (pn in HDRCHG and (n['color']=='chg' or n['head']==''))]+EXTRA.get(pn,[])
+    return blocks
+def page_notes(pn):
+    notes=[n for n in note_list(pn) if not (pn in HDRCHG and (n['color']=='chg' or n['head']==''))]+EXTRA.get(pn,[])
     mine_inh=[tuple(x['r']) for x in sections(pn) if x.get('inh') and x['kind'] not in ('purple',)]
-    notes=[n for n in notes if tuple(n['src'][1]) not in mine_inh or n['src'][0]!=pn]
+    notes=[n for n in notes if not (n['src'][0]==pn and tuple(n['src'][1]) in mine_inh)]
     if tbrect(pn+1) is not None and pn+1 not in SKIPPG:
         for x in sections(pn+1):
             if x.get('inh') and x['kind'] not in ('purple','skip','panel'):
                 c=N(pn+1, tuple(x['r']), x['kind'], head=x['head']); base=re.sub(r'(\(계속\))+','',x['head'])
                 idx=max([i for i,n in enumerate(notes) if re.sub(r'(\(계속\))+','',n['head'])==base], default=len(notes)-1)
                 notes.insert(idx+1, c)
-    pieces=[]
+    # merge vertically continuing pieces of the same box (same page & x)
+    out=[]
     for n in notes:
-        pieces += split_purple(n) if n['color']=='purple' else [dict(n, num=None)]
-    # anchors -> (block, y)
-    AN=[(bi,a,y) for bi,b in enumerate(blocks) for a,y in tb_anchors(pn,b['clip'])]
-    def find(p):
-        if p['color']=='purple' and p.get('num'):
-            for bi,a,y in AN:
-                if a==('num',p['num']): return (bi,y)
-        k=note_key(p)
-        if k and not p['head'].startswith('(계속)') and '(계속)' not in p['head']:
-            for bi,a,y in AN:
-                if a[0]==k: return (bi,y)
-        return None
-    keyed=[]; last=(0, blocks[0]['clip'][1])
-    for i,p in enumerate(pieces):
-        f=find(p)
-        if f: last=f
-        keyed.append(((last[0], last[1], i), p, f is not None))
-    keyed.sort(key=lambda t:t[0])
-    W=NW-4
+        if out and n['color']!='purple' and out[-1]['src'][0]==n['src'][0] and re.sub(r'(\(계속\))+','',out[-1]['head'])==re.sub(r'(\(계속\))+','',n['head']) and abs(out[-1]['src'][1][0]-n['src'][1][0])<10:
+            a=pymupdf.Rect(out[-1]['src'][1])|pymupdf.Rect(n['src'][1]); out[-1]=dict(out[-1], src=(n['src'][0], tuple(a)))
+        else: out.append(n)
+    return out
+ASSIGN={}
+def plan_all(pages):
+    pages=list(pages); BL={pn:page_blocks_m(pn) for pn in pages}
+    AN={pn:[(bi,a,y) for bi,b in enumerate(BL[pn]) for a,y in tb_anchors(pn,b['clip'])] for pn in pages}
+    seq=0; last=None; lastnum=0
+    CLAIM={pn:{q.get('num') for n in page_notes(pn) if n['color']=='purple' for q in split_purple(n)} for pn in pages}
+    for pn in pages:
+        if last is None or last[0]!=pn and not any(True for _ in []): pass
+        if last is None: last=(pn,0,BL[pn][0]['clip'][1])
+        for n in page_notes(pn):
+            for p in (split_purple(n) if n['color']=='purple' else [dict(n,num=None)]):
+                f=None
+                if p['color']=='purple' and p.get('num'):
+                    order=[pn,pn-1,pn+1]
+                    for q in order:
+                        if q in AN and (q==pn or p['num'] not in CLAIM.get(q,())):
+                            hit=[(bi,y) for bi,a,y in AN[q] if a==('num',p['num'])]
+                            if hit: f=(q,)+hit[0]; break
+                else:
+                    k=note_key(p)
+                    if k and '(계속)' not in p['head']:
+                        for q in (pn,pn+1):
+                            if q in AN:
+                                hit=[(bi,y) for bi,a,y in AN[q] if a[0]==k]
+                                if hit: f=(q,)+hit[0]; break
+                if f is None:
+                    f=last if last[0]>=pn-1 else (pn,0,BL[pn][0]['clip'][1]); anc=False
+                    if f[0]<pn and False: pass
+                else: anc=True
+                if not anc and last[0]<pn and last[0]!=pn-1: f=(pn,0,BL[pn][0]['clip'][1])
+                last=f; seq+=1
+                if anc: lastnum=p.get('num') or 0
+                ASSIGN.setdefault((f[0],f[1]),[]).append(((f[2],seq),dict(p, _n=lastnum),anc))
+        if last[0]<pn: last=(pn,0,BL[pn][0]['clip'][1])
+    for k in ASSIGN:
+        L=sorted(ASSIGN[k], key=lambda t:(t[0][0], t[0][1]))
+        ch=True
+        while ch:
+            ch=False
+            for i in range(len(L)-1):
+                a,b=L[i],L[i+1]
+                if abs(a[0][0]-b[0][0])<8 and (a[1]['_n'],a[0][1])>(b[1]['_n'],b[0][1]): L[i],L[i+1]=b,a; ch=True
+        ASSIGN[k]=L
+def emit_anchor(pn):
+    for f in PRE.get(pn,[]): f()
+    blocks=page_blocks_m(pn); W=NW-4
     for bi,b in enumerate(blocks):
         clip=pymupdf.Rect(b['clip']); s=TW/clip.width; th=clip.height*s
-        mine=[(k,p,anc) for k,p,anc in keyed if k[0]==bi]
-        # layout relative
+        mine=ASSIGN.get((pn,bi),[])
         pos=[]; yb=0
         for k,p,anc in mine:
-            h=nheight(p, W); yt=(k[1]-clip.y0)*s-6 if anc else yb
+            h=nheight(p, W); yt=(k[0]-clip.y0)*s-6 if anc else yb
             y=max(yt, yb); pos.append((y,h,p)); yb=y+h+3
-        rowh=max(th, yb)
-        cap=COLH-30
-        over=[]
+        rowh=max(th, yb); cap=COLH-30; over=[]
+        if state['page'] is not None:
+            hh=22 if b['name'] else 0
+            rem=PH-M-state['y']-hh-6
+            if rowh>rem and th<=rem and rem>150 and any(y+h<=rem for y,h,p in pos): cap=min(cap,rem)
         if rowh>cap:
             keep=[(y,h,p) for y,h,p in pos if y+h<=cap]; over=[p for y,h,p in pos if y+h>cap]; pos=keep
             rowh=max(th, max([y+h for y,h,p in pos], default=0))
