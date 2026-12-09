@@ -4,86 +4,108 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>미적분 기출 연습</title>
-<meta name="claude:search" content="임용 수학 미분적분학 기출문제 연습장. 이중적분, 그린정리, 삼중적분, 기타 문제를 한 문제씩 풀고 정답과 풀이 핵심을 확인한 뒤 맞음·틀림을 표시한다. 흰 시험지 위에 빨간 채점 펜 표시가 있는 문제집 형태이며, 틀린 문제만 다시 볼 수 있다.">
+<meta name="claude:search" content="임용 수학 미분적분학 기출문제 모음. 이중적분, 그린정리, 삼중적분, 기타 단원별로 문제와 정답, 풀이 핵심이 나열된 문제집이고, 테스트 탭에서는 사지선다 점수 게임으로 문제를 푼다. 제한 시간, 연속 정답 보너스, 최고 점수와 오답 다시 풀기가 있는 퀴즈 형식이다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <style>
-/* VOICE everyday study tool, quiet and exact
-   IDEA a printed exam workbook page graded with a red pen
-   PICTURE the problem itself, large and typeset, with red ✓/✗ marks
-   COLOUR paper white, ink near-black, red pen #d33a2c, faint rule blue
-   TYPE Gowun Batang for numbers and titles + IBM Plex Sans KR
-   LAYOUT title + progress across top, filter row, one column of problem sheets */
+/* VOICE everyday study tool, quiet and exact; the test is a light score game
+   IDEA a printed exam workbook with the answer key beside each problem, graded in red pen
+   PICTURE the list: problems typeset large with answers; the test: one problem card, four answer tiles, score counter
+   COLOUR paper white, ink near-black, red pen #d33a2c, blue check #1f6fd1, faint rules
+   TYPE Gowun Batang for numbers, titles and score + IBM Plex Sans KR
+   LAYOUT title + tabs on top; list = one column by unit; test = progress/score bar, card, 2x2 choices (1 column on phone) */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--paper:light-dark(#ffffff,#1a1d21);--ink:light-dark(#16181d,#e9eaec);--mute:light-dark(#5d6470,#9aa1ab);--rule:light-dark(#dfe5ee,#2b3038);--red:light-dark(#d33a2c,#ff6b5c);--ok:light-dark(#1f6fd1,#6aa9ff);--tint:light-dark(#f5f7fa,#20242a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:860px;margin:0 auto;padding:0 max(16px,4vw)}
-header{padding-block:clamp(24px,4vw,44px) 12px;border-bottom:2px solid var(--ink)}
-.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px}
+header{padding-block:clamp(24px,4vw,40px) 0;border-bottom:2px solid var(--ink)}
 h1{font:700 clamp(32px,6vw,46px)/1.05 "Gowun Batang",serif;letter-spacing:-.02em;margin:0}
-.sub{color:var(--mute);margin:8px 0 0}
-.score{display:flex;gap:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.score b{display:block;font:700 30px/1 "Gowun Batang",serif}
-.score span{font-size:13px;color:var(--mute)}
-.score .r b{color:var(--red)}.score .o b{color:var(--ok)}
-.bar{display:flex;height:8px;margin-top:16px;background:var(--rule);border-radius:4px;overflow:hidden}
-.bar i{display:block;height:100%}
+.sub{color:var(--mute);margin:8px 0 16px}
+.tabs{display:flex;gap:4px}
+.tab{font:600 16px "IBM Plex Sans KR",sans-serif;min-height:46px;padding:0 20px;border:0;border-bottom:4px solid transparent;background:none;color:var(--mute);cursor:pointer}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+button:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
 .filters{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;padding:12px 0;border-bottom:1px solid var(--rule)}
 .chip{font:500 15px "IBM Plex Sans KR",sans-serif;min-height:40px;padding:0 14px;border:1px solid var(--rule);border-radius:20px;background:var(--paper);color:var(--ink);cursor:pointer}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.chip:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
-.chip.ghost{margin-left:auto;border-style:dashed}
-.sheet{position:relative;padding:28px 0 26px;border-bottom:1px solid var(--rule)}
-.unit{font-size:13px;color:var(--mute);margin-bottom:6px}
+.uhead{font:700 22px "Gowun Batang",serif;margin:28px 0 0;padding-bottom:6px;border-bottom:1px solid var(--ink)}
+.sheet{padding:22px 0;border-bottom:1px solid var(--rule)}
 .q{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
-.no{font:700 30px/1.1 "Gowun Batang",serif;min-width:1.6em}
+.no{font:700 28px/1.1 "Gowun Batang",serif;min-width:1.6em}
 .body{font-size:17px;line-height:1.85}
 .body .katex{font-size:1.08em}
-.body .katex-display{margin:.5em 0;overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.katex-display{margin:.5em 0;overflow-x:auto;overflow-y:hidden;padding:4px 0}
 .yr{font-size:14px;color:var(--mute);white-space:nowrap}
 .box{border:1px solid var(--ink);padding:6px 12px;margin:8px 0;overflow-x:auto}
 .fig{max-width:300px;margin:8px 0}
 .fig svg{width:100%;height:auto;display:block}
 .fig text{font:italic 13px "Times New Roman",serif;fill:var(--ink)}
-.work{grid-column:2;margin-top:12px}
-textarea{width:100%;min-height:76px;font:16px/1.5 "IBM Plex Sans KR",sans-serif;color:var(--ink);background:var(--tint);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;resize:vertical;background-image:repeating-linear-gradient(transparent 0 23px,var(--rule) 23px 24px);background-position:0 10px;line-height:24px}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.btn{font:500 15px "IBM Plex Sans KR",sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
-.btn.show{background:var(--ink);color:var(--bg)}
-.btn.mo[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
-.btn.mx[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
-.ans{margin-top:12px;padding:12px 16px;border-left:3px solid var(--red);background:var(--tint)}
+.ans{grid-column:2;margin-top:6px;padding:10px 16px;border-left:3px solid var(--red);background:var(--tint)}
 .ans .a{font-size:17px}
-.ans .h{color:var(--mute);font-size:15px;margin-top:4px}
-.mark{position:absolute;right:0;top:18px;font:700 54px/1 "Gowun Batang",serif;color:var(--red);transform:rotate(-8deg);pointer-events:none;opacity:.9}
-.mark.o{color:var(--ok)}
-.empty{padding:48px 0;color:var(--mute);text-align:center}
+.ans .h{color:var(--mute);font-size:15px;margin-top:2px}
+.btn{font:600 16px "IBM Plex Sans KR",sans-serif;min-height:48px;padding:0 22px;border-radius:8px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+.btn.main{background:var(--red);border-color:var(--red);color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+/* test */
+.setup{padding:28px 0 40px;display:grid;gap:22px}
+.setup h2,.result h2{font:700 30px/1.1 "Gowun Batang",serif;margin:0}
+.lab{font-weight:600;margin-bottom:8px}
+.best{color:var(--mute)}
+.hud{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 10px;border-bottom:1px solid var(--rule)}
+.hudrow{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;font-variant-numeric:tabular-nums}
+.pts{font:700 34px/1 "Gowun Batang",serif;color:var(--red);white-space:nowrap}
+.pts small{font:500 14px "IBM Plex Sans KR",sans-serif;color:var(--mute);margin-left:4px}
+.meta{color:var(--mute);white-space:nowrap}
+.combo{color:var(--ok);font-weight:700}
+.track{height:6px;background:var(--rule);border-radius:3px;margin-top:10px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--ink);transition:width .3s}
+.timer i{background:var(--red);transition:none}
+.card{position:relative;padding:24px 0 8px}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.ch{position:relative;display:flex;align-items:center;gap:12px;text-align:left;font:17px "IBM Plex Sans KR",sans-serif;min-height:64px;padding:10px 14px;border:1.5px solid var(--rule);border-radius:10px;background:var(--paper);color:var(--ink);cursor:pointer;overflow-x:auto}
+.ch b{flex:none;font:700 18px "Gowun Batang",serif;width:28px;height:28px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center}
+.ch:hover:not(:disabled){border-color:var(--ink)}
+.ch:disabled{cursor:default}
+.ch.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--paper))}
+.ch.wrong{border-color:var(--red);background:color-mix(in srgb,var(--red) 12%,var(--paper))}
+.ch.dim{opacity:.55}
+.fb{margin-top:16px;padding:12px 16px;border-left:3px solid var(--red);background:var(--tint)}
+.fb .t{font:700 20px "Gowun Batang",serif}
+.fb .t.o{color:var(--ok)}.fb .t.x{color:var(--red)}
+.fb .h{color:var(--mute);font-size:15px}
+.stamp{position:absolute;right:0;top:14px;font:700 64px/1 "Gowun Batang",serif;color:var(--red);transform:rotate(-10deg);pointer-events:none;animation:pop .25s ease-out}
+.stamp.o{color:var(--ok)}
+@keyframes pop{from{transform:rotate(-10deg) scale(1.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.stamp{animation:none}.track i{transition:none}}
+.result{padding:32px 0 40px}
+.big{font:700 clamp(64px,14vw,104px)/1 "Gowun Batang",serif;color:var(--red);margin:12px 0 4px;font-variant-numeric:tabular-nums}
+.stats{display:flex;flex-wrap:wrap;gap:8px 24px;color:var(--mute)}
+.stats b{color:var(--ink)}
+.newbest{display:inline-block;margin-top:8px;padding:2px 10px;border:2px solid var(--red);color:var(--red);font-weight:700;transform:rotate(-2deg)}
+.miss{margin-top:28px}
 footer{padding:28px 0 48px;color:var(--mute);font-size:14px}
-dialog{border:1px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);padding:20px;max-width:min(360px,90vw)}
-dialog::backdrop{background:rgba(0,0,0,.35)}
-@media(max-width:600px){.q{grid-template-columns:minmax(0,1fr)}.work{grid-column:1}.mark{font-size:42px}.chip.ghost{margin-left:0}.score b{font-size:24px}}
+[hidden]{display:none!important}
+@media(max-width:600px){.q{grid-template-columns:minmax(0,1fr)}.ans{grid-column:1}.choices{grid-template-columns:minmax(0,1fr)}.stamp{font-size:48px}}
 </style>
 </head>
 <body>
 <header class="wrap">
-  <div class="top">
-    <div>
-      <h1>미분적분학 기출 연습</h1>
-      <p class="sub">이중적분 · 그린정리 · 삼중적분 · 기타, 26문항</p>
-    </div>
-    <div class="score" id="score"></div>
+  <h1>미분적분학 기출</h1>
+  <p class="sub">이중적분 · 그린정리 · 삼중적분 · 기타, 26문항</p>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-list" type="button" data-v="list">문제·답</button>
+    <button class="tab" role="tab" id="tab-test" type="button" data-v="test">테스트</button>
   </div>
-  <div class="bar" id="bar"></div>
 </header>
-<nav class="wrap filters" id="filters" aria-label="문제 거르기"></nav>
-<main class="wrap" id="list"></main>
-<footer class="wrap">풀이 칸에 쓴 내용과 채점 표시는 이 브라우저에만 저장됩니다. 정답과 풀이 핵심은 직접 계산해 넣은 것이니, 다른 해설과 다르면 한 번 더 확인해 보세요.
-  <div class="acts"><button class="btn" id="reset" type="button">기록 모두 지우기</button></div>
-</footer>
-<dialog id="dlg"><p>풀이 칸과 채점 표시를 모두 지울까요?</p><div class="acts"><button class="btn mx" aria-pressed="true" id="yes" type="button">지우기</button><button class="btn" id="no" type="button">취소</button></div></dialog>
+<section id="v-list">
+  <nav class="wrap filters" id="filters" aria-label="단원"></nav>
+  <main class="wrap" id="list"></main>
+</section>
+<section id="v-test" class="wrap" hidden></section>
+<footer class="wrap">정답과 풀이 핵심은 직접 계산해 넣은 것이라, 다른 해설과 다르면 한 번 더 확인해 보세요. 테스트의 보기 중 오답은 연습용으로 만든 것입니다. 최고 점수는 이 브라우저에만 저장됩니다.</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
@@ -91,15 +113,14 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 {
 const R = String.raw;
 const FIG18 = 'fig18', FIG19 = 'fig19';
-/* id는 원본 번호 기준(저장 기록 유지용), n은 화면 번호 */
 const P = [
- {id:'1-1',u:'이중적분',y:'1992',q:R`다음 이중적분의 값을 구하시오. $$\iint_D e^{\frac{y}{x}}\,dA,\quad D=\{(x,y)\mid 0\le y\le x^2,\ 0\le x\le 1\}$$`,a:R`$\dfrac12$`,h:R`$y$ 먼저 적분: $\int_0^1 x(e^x-1)\,dx$`},
- {id:'1-2',u:'이중적분',y:'2011',q:R`다음 이중적분의 값을 구하시오. $$\iint_D \frac{|y|}{\sqrt{(x-2)^2+y^2}}\,dx\,dy,\quad D=\{(x,y)\mid x^2+y^2\le 1\}$$`,a:R`$\dfrac23$`,h:R`$\dfrac{y}{\sqrt{(x-2)^2+y^2}}=\dfrac{\partial}{\partial y}\sqrt{(x-2)^2+y^2}$ 이므로 대칭 후 $y$ 먼저: $2\int_{-1}^{1}\big(\sqrt{5-4x}-(2-x)\big)dx$`},
+ {id:'1-1',u:'이중적분',y:'1992',q:R`다음 이중적분의 값을 구하시오. $$\iint_D e^{\frac{y}{x}}\,dA,$$ $$D=\{(x,y)\mid 0\le y\le x^2,\ 0\le x\le 1\}$$`,a:R`$\dfrac12$`,h:R`$y$ 먼저 적분: $\int_0^1 x(e^x-1)\,dx$`},
+ {id:'1-2',u:'이중적분',y:'2011',q:R`다음 이중적분의 값을 구하시오. $$\iint_D \frac{|y|}{\sqrt{(x-2)^2+y^2}}\,dx\,dy,$$ $$D=\{(x,y)\mid x^2+y^2\le 1\}$$`,a:R`$\dfrac23$`,h:R`$\dfrac{y}{\sqrt{(x-2)^2+y^2}}=\dfrac{\partial}{\partial y}\sqrt{(x-2)^2+y^2}$ 이므로 대칭 후 $y$ 먼저: $2\int_{-1}^{1}\big(\sqrt{5-4x}-(2-x)\big)dx$`},
  {id:'1-3',u:'이중적분',y:'1999',q:R`다음 이중적분의 값을 구하시오. $$\int_0^1\!\int_{y^{1/3}}^{1} 6\sqrt{1+x^4}\,dx\,dy$$`,a:R`$2\sqrt2-1$`,h:R`적분 순서 변경 ($0\le y\le x^3$): $\int_0^1 6x^3\sqrt{1+x^4}\,dx$`},
  {id:'1-4',u:'이중적분',y:'2014',q:R`다음 이중적분의 값을 구하시오. $$\int_0^1\!\int_{\sqrt y}^{1} 7y^2\sin(x^7)\,dx\,dy$$`,a:R`$\dfrac{1-\cos 1}{3}$`,h:R`순서 변경 ($0\le y\le x^2$): $\int_0^1 \tfrac73 x^6\sin(x^7)\,dx$`},
- {id:'1-5',u:'이중적분',y:'1995',q:R`다음 이중적분의 값을 구하시오. $$\iint_R y\,dA,\quad R=\{(x,y)\mid 1\le xy\le 2,\ 1\le xy^2\le 3\}$$`,a:R`$2\ln 2$`,h:R`$u=xy,\ v=xy^2$: $\frac{\partial(u,v)}{\partial(x,y)}=xy^2=v$, $y=\frac vu$ → $\int_1^2\!\int_1^3 \frac1u\,dv\,du$`},
+ {id:'1-5',u:'이중적분',y:'1995',q:R`다음 이중적분의 값을 구하시오. $$\iint_R y\,dA,$$ $$R=\{(x,y)\mid 1\le xy\le 2,\ 1\le xy^2\le 3\}$$`,a:R`$2\ln 2$`,h:R`$u=xy,\ v=xy^2$: $\frac{\partial(u,v)}{\partial(x,y)}=xy^2=v$, $y=\frac vu$ → $\int_1^2\!\int_1^3 \frac1u\,dv\,du$`},
  {id:'1-6',u:'이중적분',y:'2009 모의평가',q:R`다음 이중적분의 값을 구하시오. $$\iint_R \sin\{(y-2x)^2\}\,dA$$ $R$은 세 점 $(0,0),\ \left(-\tfrac12,0\right),\ (0,1)$을 꼭짓점으로 하는 삼각형과 그 내부`,a:R`$\dfrac{1-\cos 1}{4}$`,h:R`$u=y-2x\ (0\le u\le 1),\ v=y\ (0\le v\le u)$, $|J|=\frac12$ → $\int_0^1 \tfrac12 u\sin(u^2)\,du$`},
- {id:'1-7',u:'이중적분',y:'2017',q:R`다음 이중적분의 값을 구하시오. $$\iint_D 3\cos(x^3)\,dA,\quad D=\{(x,y)\in\mathbb R^2\mid 0\le x\le 1,\ 0\le y\le x^2\}$$`,a:R`$\sin 1$`,h:R`$\int_0^1 3x^2\cos(x^3)\,dx$`},
+ {id:'1-7',u:'이중적분',y:'2017',q:R`다음 이중적분의 값을 구하시오. $$\iint_D 3\cos(x^3)\,dA,$$ $$D=\{(x,y)\in\mathbb R^2\mid 0\le x\le 1,\ 0\le y\le x^2\}$$`,a:R`$\sin 1$`,h:R`$\int_0^1 3x^2\cos(x^3)\,dx$`},
  {id:'2',u:'이중적분',y:'2018',q:R`좌표평면에서 영역 $A$가 $A=\{(x,y)\in\mathbb R^2\mid x\ge0,\ y\ge0,\ 1\le x+y\le 3\}$일 때, 변수변환 $2x=u+v,\ 2y=u-v$를 사용하여 중적분 $$\iint_A \frac{1}{x+y}\,e^{\frac{x-y}{x+y}}\,dx\,dy$$ 의 값을 구하시오.`,a:R`$e-\dfrac1e$`,h:R`$u=x+y,\ v=x-y$, $|J|=\frac12$, $-u\le v\le u$ → $\int_1^3 \frac{1}{2u}\cdot u(e-e^{-1})\,du$`},
  {id:'3',u:'이중적분',y:'2012',q:R`양의 실수 $t$에 대하여 함수 $f$를 $$f(t)=\int_0^{\sqrt t}\!\int_y^{\sqrt t}\frac{1}{2+\sin(x^2)}\,dx\,dy$$ 로 정의할 때, $f'\!\left(\frac{\pi}{2}\right)$의 값을 구하시오.`,a:R`$\dfrac16$`,h:R`순서 변경: $f(t)=\int_0^{\sqrt t}\frac{x}{2+\sin x^2}dx$, $f'(t)=\frac{1}{2(2+\sin t)}$`},
  {id:'4',u:'이중적분',y:'1993',q:R`포물면 $z=4-x^2-y^2$과 $xy$평면으로 둘러싸인 입체의 부피를 구하시오.`,a:R`$8\pi$`,h:R`극좌표: $\int_0^{2\pi}\!\int_0^2 (4-r^2)\,r\,dr\,d\theta$`},
@@ -120,58 +141,142 @@ const P = [
  {id:'20',u:'기타',y:'2017',q:R`좌표평면의 영역 $$D=\{(x,y)\in\mathbb R^2\mid 0\le x\le4,\ 0\le y\le4,\ x+y\le4\}$$ 에서 함수 $f(x,y)=4x-2xy+y^2$의 최댓값과 최솟값의 합을 구하시오.`,a:R`$16$ (최댓값 16, 최솟값 0)`,h:R`임계점 $(2,2)$는 경계 위, $f=4$. 변 $x+y=4$: $3x^2-12x+16$. 꼭짓점 $(4,0),(0,4)$에서 16, 원점에서 0`},
  {id:'21',u:'기타',y:'2019',q:R`다음과 같이 정의된 함수 $f:\mathbb R^2\to\mathbb R$가 $(0,0)$에서 연속이 되도록 하는 자연수 $n$의 최솟값을 구하시오. $$f(x,y)=\begin{cases}\dfrac{x^ny^n}{x^{30}+y^{30}}, & (x,y)\ne(0,0)\\[4pt] 0, & (x,y)=(0,0)\end{cases}$$`,a:R`$16$`,h:R`$n=15$이면 $y=x$ 위에서 $\frac12$. $n\ge16$이면 분자 $\le r^{2n}$, 분모 $\ge c\,r^{30}$`}
 ];
-P.forEach((p,i)=>p.n=i+1);
-const UNITS=['이중적분','그린정리','삼중적분','기타'];
-const KEY='imyong-calc-v1';
-let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){S={}}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const st=id=>S[id]||(S[id]={m:'',t:'',open:false});
-let filter='전체';
-
 const curvePts=()=>{let d='';for(let i=0;i<=40;i++){const x=-1+i/20,y=Math.pow(Math.abs(x),2/3);d+=(i?'L':'M')+(150+x*110).toFixed(1)+','+(170-y*110).toFixed(1)}return d};
 const ARW='<defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>';
 const FIGS={
  fig18:`<svg viewBox="0 0 300 200" style="color:var(--ink)">${ARW}<line x1="20" y1="170" x2="285" y2="170" stroke="currentColor" marker-end="url(#ah)"/><line x1="150" y1="195" x2="150" y2="15" stroke="currentColor" marker-end="url(#ah)"/><line x1="25" y1="60" x2="275" y2="60" stroke="currentColor" stroke-dasharray="4 4" opacity=".5"/><path d="${curvePts()}" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="260" y1="60" x2="40" y2="60" stroke="currentColor" stroke-width="1.6"/><path d="M215,${170-Math.pow(65/110,2/3)*110} l1,-1" stroke="currentColor" marker-end="url(#ah)"/><path d="M85,${170-Math.pow(65/110,2/3)*110} l1,1" stroke="currentColor" marker-end="url(#ah)"/><path d="M160,60 l-2,0" stroke="currentColor" marker-end="url(#ah)"/><text x="138" y="188">O</text><text x="276" y="188">x</text><text x="136" y="24">y</text><text x="264" y="54">y=1</text></svg>`,
  fig19:`<svg viewBox="0 0 220 200" style="color:var(--ink)">${ARW}<line x1="15" y1="100" x2="205" y2="100" stroke="currentColor" marker-end="url(#ah)"/><line x1="110" y1="190" x2="110" y2="10" stroke="currentColor" marker-end="url(#ah)"/><path d="M50,100L110,160L170,100L110,40" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M80,130 l1,1" stroke="currentColor" marker-end="url(#ah)"/><path d="M140,130 l1,-1" stroke="currentColor" marker-end="url(#ah)"/><path d="M140,70 l-1,-1" stroke="currentColor" marker-end="url(#ah)"/><text x="34" y="118">−2</text><text x="174" y="118">2</text><text x="116" y="178">−2</text><text x="116" y="44">2</text><text x="146" y="62">C</text><text x="96" y="116">O</text><text x="198" y="118">x</text><text x="98" y="20">y</text></svg>`
 };
-
-const chips=['전체',...UNITS,'안 푼 문제','틀린 문제'];
-const $f=document.getElementById('filters'),$l=document.getElementById('list');
-const drawChips=()=>{$f.innerHTML=chips.map(c=>`<button class="chip" type="button" data-f="${c}" aria-pressed="${c===filter}">${c}</button>`).join('')+`<button class="chip ghost" type="button" id="rand">무작위 한 문제</button>`};
-const pass=p=>filter==='전체'||p.u===filter||(filter==='안 푼 문제'&&!st(p.id).m)||(filter==='틀린 문제'&&st(p.id).m==='x');
-const card=p=>{const s=st(p.id);return `<article class="sheet" id="q${p.n}" data-id="${p.id}">
- ${s.m?`<div class="mark ${s.m==='o'?'o':''}" aria-hidden="true">${s.m==='o'?'○':'✗'}</div>`:''}
- <div class="unit">${p.u}</div>
- <div class="q"><div class="no">${p.n}.</div>
-  <div class="body">${p.q} <span class="yr">[${p.y}]</span>${p.fig?`<div class="fig">${FIGS[p.fig]}</div>`:''}</div>
-  <div class="work">
-   <textarea id="t-${p.id}" data-id="${p.id}" placeholder="풀이·답 적기">${(s.t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea>
-   <div class="acts">
-    <button class="btn show" type="button" data-act="open">${s.open?'정답 숨기기':'정답 보기'}</button>
-    <button class="btn mo" type="button" data-act="o" aria-pressed="${s.m==='o'}">맞음</button>
-    <button class="btn mx" type="button" data-act="x" aria-pressed="${s.m==='x'}">틀림</button>
-   </div>
-   ${s.open?`<div class="ans"><div class="a"><b>정답</b> ${p.a}</div><div class="h">핵심: ${p.h}</div></div>`:''}
-  </div></div></article>`};
+P.forEach((p,i)=>p.n=i+1);
+/* 테스트용 오답 보기 (각 3개) */
+const D={
+ '1-1':[R`$e-2$`,R`$1$`,R`$\dfrac{e-1}{2}$`],
+ '1-2':[R`$\dfrac43$`,R`$\dfrac13$`,R`$\dfrac{\pi}{3}$`],
+ '1-3':[R`$\dfrac{2\sqrt2-1}{4}$`,R`$2\sqrt2$`,R`$\sqrt2-1$`],
+ '1-4':[R`$\dfrac{1-\cos1}{7}$`,R`$1-\cos1$`,R`$\dfrac{1-\sin1}{3}$`],
+ '1-5':[R`$\ln 6$`,R`$\ln2\cdot\ln3$`,R`$2\ln3$`],
+ '1-6':[R`$\dfrac{1-\cos1}{2}$`,R`$\dfrac{1-\sin1}{4}$`,R`$1-\cos1$`],
+ '1-7':[R`$3\sin1$`,R`$\dfrac{\sin1}{3}$`,R`$1-\cos1$`],
+ '2':[R`$\dfrac12\left(e-\dfrac1e\right)$`,R`$2\left(e-\dfrac1e\right)$`,R`$e-1$`],
+ '3':[R`$\dfrac14$`,R`$\dfrac12$`,R`$\dfrac13$`],
+ '4':[R`$4\pi$`,R`$16\pi$`,R`$\dfrac{8\pi}{3}$`],
+ '5':[R`$18$`,R`$\dfrac{81}{2}$`,R`$162$`],
+ '6':[R`$\dfrac{\pi}{4}-\dfrac14$`,R`$\dfrac{\pi}{8}-\dfrac14$`,R`$\dfrac{\pi}{2}-\dfrac34$`],
+ '7':[R`$g(0)=\dfrac{(1+7\sqrt7)\pi}{48},\ g'\!\left(\tfrac12\right)=\dfrac14$`,R`$g(0)=\dfrac{(7\sqrt7-1)\pi}{48},\ g'\!\left(\tfrac12\right)=-\dfrac14$`,R`$g(0)=\dfrac{(1+7\sqrt7)\pi}{24},\ g'\!\left(\tfrac12\right)=-\dfrac12$`],
+ '8':[R`$\dfrac{\pi}{e-1}$`,R`$\pi e$`,R`$\dfrac{\pi e}{e+1}$`],
+ '9':[R`$\dfrac12,\ \dfrac e4$`,R`$\dfrac14,\ \dfrac4e$`,R`$-\dfrac12,\ 2\ln2-1$`],
+ '10':[R`$8\pi$`,R`$-4\pi$`,R`$-16\pi$`],
+ '11':[R`$16\pi$`,R`$64\pi$`,R`$0$`],
+ '12':[R`넓이 $\dfrac45$, 선적분 $\dfrac45$`,R`넓이 $\dfrac25$, 선적분 $\dfrac45$`,R`넓이 $\dfrac65$, 선적분 $\dfrac{12}{5}$`],
+ '13':[R`$2$`,R`$4$`,R`$6$`],
+ '14':[R`$a=1$, 선적분 $2\ln2$`,R`$a=1$, 선적분 $4\ln2$`,R`$a=2$, 선적분 $6\ln2$`],
+ '15':[R`교점 $\left(\dfrac{t^2}{1+t^4},\dfrac{t^3}{1+t^4}\right)$, 넓이 $\dfrac{\sqrt2\,\pi}{16}$`,R`교점 $\left(\dfrac{t}{1+t^4},\dfrac{t^2}{1+t^4}\right)$, 넓이 $\dfrac{\sqrt2\,\pi}{32}$`,R`교점 $\left(\dfrac{t^2}{1+t^4},\dfrac{t^3}{1+t^4}\right)$, 넓이 $\dfrac{\sqrt2\,\pi}{8}$`],
+ '16':[R`$\dfrac{\pi(1+a)^4}{4},\ \dfrac{43\pi}{40}$`,R`$\dfrac{\pi(1+a)^4}{2},\ \dfrac{31\pi}{10}$`,R`$\dfrac{\pi(1+a)^4}{2},\ \dfrac{43\pi}{10}$`],
+ '17':[R`$\dfrac{16\pi}{15}$`,R`$\dfrac{8\pi}{15}$`,R`$\dfrac{4\pi}{3}$`],
+ '18':[R`$c=\dfrac32$`,R`$c=\dfrac54$`,R`$c=\dfrac94$`],
+ '20':[R`$20$`,R`$12$`,R`$32$`],
+ '21':[R`$15$`,R`$30$`,R`$31$`]
+};
+const UNITS=['이중적분','그린정리','삼중적분','기타'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tex=el=>{if(window.renderMathInElement)renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false})};
-const drawScore=()=>{const o=P.filter(p=>st(p.id).m==='o').length,x=P.filter(p=>st(p.id).m==='x').length,n=P.length;
- document.getElementById('score').innerHTML=`<div class="o"><b>${o}</b><span>맞음</span></div><div class="r"><b>${x}</b><span>틀림</span></div><div><b>${n-o-x}</b><span>남음</span></div>`;
- document.getElementById('bar').innerHTML=`<i style="width:${o/n*100}%;background:var(--ok)"></i><i style="width:${x/n*100}%;background:var(--red)"></i>`};
-const draw=()=>{const L=P.filter(pass);$l.innerHTML=L.length?L.map(card).join(''):`<p class="empty">${filter==='틀린 문제'?'틀린 문제가 없습니다.':'모두 채점했습니다.'}</p>`;tex($l);drawScore();drawChips()};
-const redrawOne=p=>{const el=document.querySelector(`[data-id="${p.id}"].sheet`);if(!el)return;const t=document.createElement('div');t.innerHTML=card(p);const nw=t.firstElementChild;el.replaceWith(nw);tex(nw);drawScore()};
+const qBody=p=>`${p.q} <span class="yr">[${p.y}]</span>${p.fig?`<div class="fig">${FIGS[p.fig]}</div>`:''}`;
 
-$f.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.id==='rand'){const pool=P.filter(p=>st(p.id).m!=='o');const p=(pool.length?pool:P)[Math.floor(Math.random()*(pool.length||P.length))];filter='전체';draw();document.getElementById('q'+p.n).scrollIntoView({behavior:'smooth',block:'start'});return}
- filter=b.dataset.f;draw();window.scrollTo({top:document.getElementById('filters').offsetTop,behavior:'smooth'})});
-$l.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(!b)return;const id=b.closest('.sheet').dataset.id,p=P.find(q=>q.id===id),s=st(id),a=b.dataset.act;
- if(a==='open')s.open=!s.open;else{s.m=s.m===a?'':a;s.open=true}
- save();redrawOne(p)});
-$l.addEventListener('input',e=>{if(e.target.matches('textarea')){st(e.target.dataset.id).t=e.target.value;save()}});
-const dlg=document.getElementById('dlg');
-document.getElementById('reset').onclick=()=>{dlg.showModal?dlg.showModal():null};
-document.getElementById('no').onclick=()=>dlg.close();
-document.getElementById('yes').onclick=()=>{S={};save();dlg.close();draw()};
-draw();
+/* ---------- 문제·답 ---------- */
+let filter='전체';
+const $f=document.getElementById('filters'),$l=document.getElementById('list');
+const drawList=()=>{
+ $f.innerHTML=['전체',...UNITS].map(c=>`<button class="chip" type="button" data-f="${c}" aria-pressed="${c===filter}">${c}</button>`).join('');
+ $l.innerHTML=UNITS.filter(u=>filter==='전체'||u===filter).map(u=>`<h2 class="uhead">${u}</h2>`+P.filter(p=>p.u===u).map(p=>`<article class="sheet" id="q${p.n}">
+  <div class="q"><div class="no">${p.n}.</div><div class="body">${qBody(p)}</div>
+  <div class="ans"><div class="a"><b>답</b> ${p.a}</div><div class="h">핵심: ${p.h}</div></div></div></article>`).join('')).join('');
+ tex($l)};
+$f.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;drawList();window.scrollTo({top:$f.offsetTop})});
+
+/* ---------- 테스트 ---------- */
+const $t=document.getElementById('v-test');
+const BKEY='imyong-calc-best';
+let best={};try{best=JSON.parse(localStorage.getItem(BKEY))||{}}catch(e){best={}}
+const saveBest=()=>{try{localStorage.setItem(BKEY,JSON.stringify(best))}catch(e){}};
+const opt={range:'전체',count:10,limit:90};
+let T=null,tick=null;
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const bkey=()=>`${opt.range}|${opt.count}|${opt.limit}`;
+const seg=(name,vals,cur,lab)=>`<div><div class="lab">${lab}</div><div class="filters" style="position:static;border:0;padding:0">${vals.map(([v,t])=>`<button class="chip" type="button" data-o="${name}" data-v="${v}" aria-pressed="${String(v)===String(cur)}">${t}</button>`).join('')}</div></div>`;
+const stopTick=()=>{if(tick){clearInterval(tick);tick=null}};
+
+const drawSetup=()=>{stopTick();T=null;
+ const pool=P.filter(p=>opt.range==='전체'||p.u===opt.range).length;
+ const b=best[bkey()];
+ $t.innerHTML=`<div class="setup"><h2>테스트 설정</h2>
+  ${seg('range',[['전체','전체'],...UNITS.map(u=>[u,u])],opt.range,'범위')}
+  ${seg('count',[[5,'5문항'],[10,'10문항'],[0,'전부']],opt.count,'문항 수')}
+  ${seg('limit',[[0,'없음'],[60,'1분'],[90,'1분 30초'],[180,'3분']],opt.limit,'문항당 제한 시간')}
+  <div class="best">이 범위에서 출제할 수 있는 문제 ${pool}개${b?` · 최고 점수 <b>${b}</b>점`:''}</div>
+  <div class="best">정답 100점, 남은 시간 보너스 최대 50점, 연속 정답마다 +10점(최대 50점). 보기 1~4 숫자 키로도 고를 수 있어요.</div>
+  <div><button class="btn main" type="button" id="go">시작하기</button></div></div>`};
+
+const start=ids=>{
+ const src=ids?P.filter(p=>ids.includes(p.id)):P.filter(p=>opt.range==='전체'||p.u===opt.range);
+ const n=ids?src.length:(opt.count?Math.min(opt.count,src.length):src.length);
+ T={qs:shuffle(src).slice(0,n).map(p=>{const ch=shuffle([p.a,...D[p.id]]);return{p,ch,c:ch.indexOf(p.a)}}),i:0,score:0,streak:0,maxS:0,log:[],picked:null,left:opt.limit,retry:!!ids};
+ drawQ()};
+
+const drawQ=()=>{stopTick();const q=T.qs[T.i],n=T.qs.length;T.picked=null;T.left=opt.limit;T.t0=Date.now();
+ $t.innerHTML=`<div class="hud"><div class="hudrow"><span class="pts" id="pts">${T.score}<small>점</small></span>
+   <span class="meta">${T.i+1} / ${n}${T.streak>1?` · <span class="combo">${T.streak}연속</span>`:''}${opt.limit?` · <span id="sec">${opt.limit}</span>초`:''}</span></div>
+   <div class="track"><i style="width:${T.i/n*100}%"></i></div>${opt.limit?`<div class="track timer"><i id="tb" style="width:100%"></i></div>`:''}</div>
+  <div class="card" id="card"><div class="q"><div class="no">${q.p.n}.</div><div class="body">${qBody(q.p)}</div></div>
+  <div class="choices">${q.ch.map((c,k)=>`<button class="ch" type="button" data-k="${k}"><b>${k+1}</b><span>${c}</span></button>`).join('')}</div>
+  <div id="fb"></div></div>`;
+ tex($t);
+ if(opt.limit)tick=setInterval(()=>{const l=Math.max(0,opt.limit-(Date.now()-T.t0)/1000);T.left=l;
+  const tb=document.getElementById('tb'),sc=document.getElementById('sec');if(tb)tb.style.width=(l/opt.limit*100)+'%';if(sc)sc.textContent=Math.ceil(l);
+  if(l<=0)pick(-1)},100)};
+
+const pick=k=>{if(!T||T.picked!==null)return;stopTick();const q=T.qs[T.i],ok=k===q.c;T.picked=k;
+ let gain=0,tb=0,cb=0;
+ if(ok){T.streak++;T.maxS=Math.max(T.maxS,T.streak);tb=opt.limit?Math.round(50*T.left/opt.limit):0;cb=Math.min(50,10*(T.streak-1));gain=100+tb+cb;T.score+=gain}else T.streak=0;
+ T.log.push({id:q.p.id,ok,gain});
+ document.querySelectorAll('.ch').forEach((b,j)=>{b.disabled=true;if(j===q.c)b.classList.add('right');else if(j===k)b.classList.add('wrong');else b.classList.add('dim')});
+ document.getElementById('pts').innerHTML=`${T.score}<small>점</small>`;
+ const card=document.getElementById('card');card.insertAdjacentHTML('afterbegin',`<div class="stamp ${ok?'o':''}" aria-hidden="true">${ok?'○':'✗'}</div>`);
+ const last=T.i===T.qs.length-1;
+ const fb=document.getElementById('fb');
+ fb.innerHTML=`<div class="fb"><div class="t ${ok?'o':'x'}">${ok?`정답! +${gain}점`:(k<0?'시간 초과':'오답')}</div>
+  ${ok&&(tb||cb)?`<div class="h">기본 100${tb?` + 시간 ${tb}`:''}${cb?` + 연속 ${cb}`:''}</div>`:''}
+  <div><b>답</b> ${q.p.a}</div><div class="h">핵심: ${q.p.h}</div></div>
+  <div class="acts"><button class="btn main" type="button" id="next">${last?'결과 보기':'다음 문제'}</button></div>`;
+ tex(fb);document.getElementById('next').focus({preventScroll:true});fb.scrollIntoView({block:'nearest',behavior:'smooth'})};
+
+const drawResult=()=>{stopTick();const n=T.qs.length,c=T.log.filter(l=>l.ok).length,miss=T.log.filter(l=>!l.ok).map(l=>P.find(p=>p.id===l.id));
+ let nb=false;if(!T.retry){const k=bkey();if(!best[k]||T.score>best[k]){nb=!!best[k]||T.score>0;best[k]=T.score;saveBest()}}
+ $t.innerHTML=`<div class="result"><h2>결과</h2><div class="big">${T.score}<span style="font-size:.35em">점</span></div>
+  ${nb?'<div class="newbest">최고 점수!</div>':''}
+  <div class="stats" style="margin-top:12px"><span>맞힌 문제 <b>${c} / ${n}</b></span><span>최대 연속 <b>${T.maxS}</b></span>${T.retry?'':`<span>최고 점수 <b>${best[bkey()]||0}</b></span>`}</div>
+  <div class="acts">${miss.length?`<button class="btn main" type="button" id="again-miss">틀린 ${miss.length}문제 다시</button>`:''}<button class="btn" type="button" id="again">같은 설정으로 다시</button><button class="btn" type="button" id="setup">설정으로</button></div>
+  ${miss.length?`<div class="miss"><h2 class="uhead" style="margin-top:0">틀린 문제</h2>${miss.map(p=>`<article class="sheet"><div class="q"><div class="no">${p.n}.</div><div class="body">${qBody(p)}</div><div class="ans"><div class="a"><b>답</b> ${p.a}</div><div class="h">핵심: ${p.h}</div></div></div></article>`).join('')}</div>`:''}</div>`;
+ T.missIds=miss.map(p=>p.id);tex($t);window.scrollTo({top:0})};
+
+$t.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.o){opt[b.dataset.o]=b.dataset.o==='range'?b.dataset.v:+b.dataset.v;drawSetup();return}
+ if(b.id==='go'||b.id==='again')return start();
+ if(b.id==='again-miss')return start(T.missIds);
+ if(b.id==='setup')return drawSetup();
+ if(b.classList.contains('ch'))return pick(+b.dataset.k);
+ if(b.id==='next'){if(T.i<T.qs.length-1){T.i++;drawQ();window.scrollTo({top:$t.offsetTop-0})}else drawResult()}});
+document.addEventListener('keydown',e=>{if(view!=='test'||!T||e.target.closest('input,textarea'))return;
+ if(T.picked===null&&/^[1-4]$/.test(e.key)&&T.qs[T.i]){pick(+e.key-1)}});
+
+/* ---------- 탭 ---------- */
+let view='list';
+const show=v=>{view=v==='test'?'test':'list';
+ document.getElementById('v-list').hidden=view!=='list';$t.hidden=view!=='test';
+ document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===view));
+ if(view==='test'&&!T)drawSetup()};
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;location.hash=b.dataset.v});
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+drawList();show(location.hash.slice(1));
 }
 </script>
 </body>
