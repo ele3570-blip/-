@@ -61,17 +61,17 @@ def note_list(pn):
         y=[n for n in r if n['head'].startswith('상')]
         if len(y)==2:
             a,b=y; rr=pymupdf.Rect(a['src'][1])|pymupdf.Rect(b['src'][1])
-            r=[n for n in r if n not in y]+[dict(a, src=(a["src"][0], tuple(rr)), maxs=0.42)]
+            r=[n for n in r if n not in y]+[dict(a, src=(a["src"][0], tuple(rr)), maxs=0.7)]
     return r
 header(f'{roman} {idx}. {subtitle(first)}', f'22개정 미래엔 중학교 수학1 · 지도서 {a}~{last}쪽', notes=panel_rect(first), hand='유의점 먼저 확인!')
 for pn in range(a, 119): emit_page(pn)
 print('after118', state['col'], round(state['y']))
 NL=note_list(119); B=page_blocks(119)
 c0=B[0]['clip']; c1=B[1]['clip']
+newpage()
 heading('수를 수직선 위에 어떻게 나타낼까?', need=60)
 row(119, (c1[0],c1[1],c1[2],c1[3]), notes=[NL[0]], marks=B[0]['marks']+B[1]['marks'])
 print('after119', state['col'], round(state['y']))
-newpage()
 r5=NL[1]; r6=NL[2]
 put(r5, 0.62)
 heading('문제 6, 7 풀이', need=60) if False else None
