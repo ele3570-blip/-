@@ -154,7 +154,26 @@ def emit_anchor(pn):
                 y,h,p=pos[i]; y=min(y, ny-h-3); pos[i]=(y,h,p); ny=y
             rowh=max(th, max(y+h for y,h,p in pos)+3)
         if rowh>cap:
-            keep=[(y,h,p) for y,h,p in pos if y+h<=cap]; over=[p for y,h,p in pos if y+h>cap]; pos=keep
+            # pull up as much as possible, then split the first note that does not fit
+            ny=0; P2=[]
+            for y,h,p in pos:
+                P2.append((y,h,p))
+            keep=[(y,h,p) for y,h,p in P2 if y+h<=cap]; over=[p for y,h,p in P2 if y+h>cap]
+            if over and not over[0].get('hand'):
+                p0=over[0]; ystart=max([y+h+3 for y,h,p in keep], default=0)
+                ydes=[y for y,h,p in P2 if p is p0][0]
+                ystart=max(ystart, min(ydes, cap-80))
+                avail=cap-ystart
+                if avail>60:
+                    sc=nscale(p0,W); R=pymupdf.Rect(p0['src'][1])
+                    ls=sorted([l['bb'] for l in _lines(SRC[p0['src'][0]-1]) if R.contains(l['bb'].tl+(0.5,0.5))], key=lambda b:b.y0)
+                    cut=None
+                    for i in range(1,len(ls)):
+                        if ls[i].y0>=ls[i-1].y1-0.5 and (ls[i].y0-1-R.y0)*sc+4<=avail: cut=ls[i].y0-1
+                    if cut and cut-R.y0>20:
+                        pa=dict(p0, src=(p0['src'][0],(R.x0,R.y0,R.x1,cut))); pb=dict(p0, src=(p0['src'][0],(R.x0,cut,R.x1,R.y1)))
+                        keep.append((ystart, nheight(pa,W), pa)); over[0]=pb
+            pos=keep
             rowh=max(th, max([y+h for y,h,p in pos], default=0))
         if b['name'] and (pn,b['name']) not in TOPIC_SKIP: heading(b['name'], need=rowh+22)
         ensure(rowh+3)
