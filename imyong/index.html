@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미적분 기출 연습</title>
+<meta name="claude:search" content="임용 수학 미분적분학 기출문제 연습장. 이중적분, 그린정리, 삼중적분, 기타 문제를 한 문제씩 풀고 정답과 풀이 핵심을 확인한 뒤 맞음·틀림을 표시한다. 흰 시험지 위에 빨간 채점 펜 표시가 있는 문제집 형태이며, 틀린 문제만 다시 볼 수 있다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* VOICE everyday study tool, quiet and exact
+   IDEA a printed exam workbook page graded with a red pen
+   PICTURE the problem itself, large and typeset, with red ✓/✗ marks
+   COLOUR paper white, ink near-black, red pen #d33a2c, faint rule blue
+   TYPE Gowun Batang for numbers and titles + IBM Plex Sans KR
+   LAYOUT title + progress across top, filter row, one column of problem sheets */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--paper:light-dark(#ffffff,#1a1d21);--ink:light-dark(#16181d,#e9eaec);--mute:light-dark(#5d6470,#9aa1ab);--rule:light-dark(#dfe5ee,#2b3038);--red:light-dark(#d33a2c,#ff6b5c);--ok:light-dark(#1f6fd1,#6aa9ff);--tint:light-dark(#f5f7fa,#20242a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(16px,4vw)}
+header{padding-block:clamp(24px,4vw,44px) 12px;border-bottom:2px solid var(--ink)}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px}
+h1{font:700 clamp(32px,6vw,46px)/1.05 "Gowun Batang",serif;letter-spacing:-.02em;margin:0}
+.sub{color:var(--mute);margin:8px 0 0}
+.score{display:flex;gap:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.score b{display:block;font:700 30px/1 "Gowun Batang",serif}
+.score span{font-size:13px;color:var(--mute)}
+.score .r b{color:var(--red)}.score .o b{color:var(--ok)}
+.bar{display:flex;height:8px;margin-top:16px;background:var(--rule);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%}
+.filters{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.chip{font:500 15px "IBM Plex Sans KR",sans-serif;min-height:40px;padding:0 14px;border:1px solid var(--rule);border-radius:20px;background:var(--paper);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.chip.ghost{margin-left:auto;border-style:dashed}
+.sheet{position:relative;padding:28px 0 26px;border-bottom:1px solid var(--rule)}
+.unit{font-size:13px;color:var(--mute);margin-bottom:6px}
+.q{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+.no{font:700 30px/1.1 "Gowun Batang",serif;min-width:1.6em}
+.body{font-size:17px;line-height:1.85}
+.body .katex{font-size:1.08em}
+.body .katex-display{margin:.5em 0;overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.yr{font-size:14px;color:var(--mute);white-space:nowrap}
+.box{border:1px solid var(--ink);padding:6px 12px;margin:8px 0;overflow-x:auto}
+.fig{max-width:300px;margin:8px 0}
+.fig svg{width:100%;height:auto;display:block}
+.fig text{font:italic 13px "Times New Roman",serif;fill:var(--ink)}
+.work{grid-column:2;margin-top:12px}
+textarea{width:100%;min-height:76px;font:16px/1.5 "IBM Plex Sans KR",sans-serif;color:var(--ink);background:var(--tint);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;resize:vertical;background-image:repeating-linear-gradient(transparent 0 23px,var(--rule) 23px 24px);background-position:0 10px;line-height:24px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{font:500 15px "IBM Plex Sans KR",sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+.btn.show{background:var(--ink);color:var(--bg)}
+.btn.mo[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.mx[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.ans{margin-top:12px;padding:12px 16px;border-left:3px solid var(--red);background:var(--tint)}
+.ans .a{font-size:17px}
+.ans .h{color:var(--mute);font-size:15px;margin-top:4px}
+.mark{position:absolute;right:0;top:18px;font:700 54px/1 "Gowun Batang",serif;color:var(--red);transform:rotate(-8deg);pointer-events:none;opacity:.9}
+.mark.o{color:var(--ok)}
+.empty{padding:48px 0;color:var(--mute);text-align:center}
+footer{padding:28px 0 48px;color:var(--mute);font-size:14px}
+dialog{border:1px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);padding:20px;max-width:min(360px,90vw)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+@media(max-width:600px){.q{grid-template-columns:minmax(0,1fr)}.work{grid-column:1}.mark{font-size:42px}.chip.ghost{margin-left:0}.score b{font-size:24px}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="top">
+    <div>
+      <h1>미분적분학 기출 연습</h1>
+      <p class="sub">이중적분 · 그린정리 · 삼중적분 · 기타, 26문항</p>
+    </div>
+    <div class="score" id="score"></div>
+  </div>
+  <div class="bar" id="bar"></div>
+</header>
+<nav class="wrap filters" id="filters" aria-label="문제 거르기"></nav>
+<main class="wrap" id="list"></main>
+<footer class="wrap">풀이 칸에 쓴 내용과 채점 표시는 이 브라우저에만 저장됩니다. 정답과 풀이 핵심은 직접 계산해 넣은 것이니, 다른 해설과 다르면 한 번 더 확인해 보세요.
+  <div class="acts"><button class="btn" id="reset" type="button">기록 모두 지우기</button></div>
+</footer>
+<dialog id="dlg"><p>풀이 칸과 채점 표시를 모두 지울까요?</p><div class="acts"><button class="btn mx" aria-pressed="true" id="yes" type="button">지우기</button><button class="btn" id="no" type="button">취소</button></div></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+{
+const R = String.raw;
+const FIG18 = 'fig18', FIG19 = 'fig19';
+/* id는 원본 번호 기준(저장 기록 유지용), n은 화면 번호 */
+const P = [
+ {id:'1-1',u:'이중적분',y:'1992',q:R`다음 이중적분의 값을 구하시오. $$\iint_D e^{\frac{y}{x}}\,dA,\quad D=\{(x,y)\mid 0\le y\le x^2,\ 0\le x\le 1\}$$`,a:R`$\dfrac12$`,h:R`$y$ 먼저 적분: $\int_0^1 x(e^x-1)\,dx$`},
+ {id:'1-2',u:'이중적분',y:'2011',q:R`다음 이중적분의 값을 구하시오. $$\iint_D \frac{|y|}{\sqrt{(x-2)^2+y^2}}\,dx\,dy,\quad D=\{(x,y)\mid x^2+y^2\le 1\}$$`,a:R`$\dfrac23$`,h:R`$\dfrac{y}{\sqrt{(x-2)^2+y^2}}=\dfrac{\partial}{\partial y}\sqrt{(x-2)^2+y^2}$ 이므로 대칭 후 $y$ 먼저: $2\int_{-1}^{1}\big(\sqrt{5-4x}-(2-x)\big)dx$`},
+ {id:'1-3',u:'이중적분',y:'1999',q:R`다음 이중적분의 값을 구하시오. $$\int_0^1\!\int_{y^{1/3}}^{1} 6\sqrt{1+x^4}\,dx\,dy$$`,a:R`$2\sqrt2-1$`,h:R`적분 순서 변경 ($0\le y\le x^3$): $\int_0^1 6x^3\sqrt{1+x^4}\,dx$`},
+ {id:'1-4',u:'이중적분',y:'2014',q:R`다음 이중적분의 값을 구하시오. $$\int_0^1\!\int_{\sqrt y}^{1} 7y^2\sin(x^7)\,dx\,dy$$`,a:R`$\dfrac{1-\cos 1}{3}$`,h:R`순서 변경 ($0\le y\le x^2$): $\int_0^1 \tfrac73 x^6\sin(x^7)\,dx$`},
+ {id:'1-5',u:'이중적분',y:'1995',q:R`다음 이중적분의 값을 구하시오. $$\iint_R y\,dA,\quad R=\{(x,y)\mid 1\le xy\le 2,\ 1\le xy^2\le 3\}$$`,a:R`$2\ln 2$`,h:R`$u=xy,\ v=xy^2$: $\frac{\partial(u,v)}{\partial(x,y)}=xy^2=v$, $y=\frac vu$ → $\int_1^2\!\int_1^3 \frac1u\,dv\,du$`},
+ {id:'1-6',u:'이중적분',y:'2009 모의평가',q:R`다음 이중적분의 값을 구하시오. $$\iint_R \sin\{(y-2x)^2\}\,dA$$ $R$은 세 점 $(0,0),\ \left(-\tfrac12,0\right),\ (0,1)$을 꼭짓점으로 하는 삼각형과 그 내부`,a:R`$\dfrac{1-\cos 1}{4}$`,h:R`$u=y-2x\ (0\le u\le 1),\ v=y\ (0\le v\le u)$, $|J|=\frac12$ → $\int_0^1 \tfrac12 u\sin(u^2)\,du$`},
+ {id:'1-7',u:'이중적분',y:'2017',q:R`다음 이중적분의 값을 구하시오. $$\iint_D 3\cos(x^3)\,dA,\quad D=\{(x,y)\in\mathbb R^2\mid 0\le x\le 1,\ 0\le y\le x^2\}$$`,a:R`$\sin 1$`,h:R`$\int_0^1 3x^2\cos(x^3)\,dx$`},
+ {id:'2',u:'이중적분',y:'2018',q:R`좌표평면에서 영역 $A$가 $A=\{(x,y)\in\mathbb R^2\mid x\ge0,\ y\ge0,\ 1\le x+y\le 3\}$일 때, 변수변환 $2x=u+v,\ 2y=u-v$를 사용하여 중적분 $$\iint_A \frac{1}{x+y}\,e^{\frac{x-y}{x+y}}\,dx\,dy$$ 의 값을 구하시오.`,a:R`$e-\dfrac1e$`,h:R`$u=x+y,\ v=x-y$, $|J|=\frac12$, $-u\le v\le u$ → $\int_1^3 \frac{1}{2u}\cdot u(e-e^{-1})\,du$`},
+ {id:'3',u:'이중적분',y:'2012',q:R`양의 실수 $t$에 대하여 함수 $f$를 $$f(t)=\int_0^{\sqrt t}\!\int_y^{\sqrt t}\frac{1}{2+\sin(x^2)}\,dx\,dy$$ 로 정의할 때, $f'\!\left(\frac{\pi}{2}\right)$의 값을 구하시오.`,a:R`$\dfrac16$`,h:R`순서 변경: $f(t)=\int_0^{\sqrt t}\frac{x}{2+\sin x^2}dx$, $f'(t)=\frac{1}{2(2+\sin t)}$`},
+ {id:'4',u:'이중적분',y:'1993',q:R`포물면 $z=4-x^2-y^2$과 $xy$평면으로 둘러싸인 입체의 부피를 구하시오.`,a:R`$8\pi$`,h:R`극좌표: $\int_0^{2\pi}\!\int_0^2 (4-r^2)\,r\,dr\,d\theta$`},
+ {id:'5',u:'이중적분',y:'2016',q:R`좌표평면에서 영역 $D$가 $D=\{(x,y)\in\mathbb R^2\mid 0\le x\le 2,\ 0\le y\le 9\}$일 때, 함수 $f:D\to\mathbb R$를 다음과 같이 정의하자. $$f(x,y)=\begin{cases} y, & y\ge \sin\sqrt x\\ \sin\sqrt x, & y<\sin\sqrt x\end{cases}$$ 두 반복적분의 합 $$\int_0^2\!\int_0^9 f(x,y)\,dy\,dx+\int_0^2\!\int_0^{\sin\sqrt x}\big(y-\sin\sqrt x\big)\,dy\,dx$$ 의 값을 구하시오.`,a:R`$81$`,h:R`두 번째 적분이 $y<\sin\sqrt x$ 부분의 $f$를 $y$로 바꿔 줌 → $\int_0^2\!\int_0^9 y\,dy\,dx$`},
+ {id:'6',u:'이중적분',y:'2021',q:R`함수 $f(x,y)=\dfrac{x^2}{\left(\sqrt{x^2+y^2}\right)^3}$에 대하여 다음 적분의 값을 풀이 과정과 함께 쓰시오. $$\int_{\frac{1}{\sqrt2}}^{1}\!\int_{\sqrt{1-y^2}}^{y}\big(f(x,y)-\lfloor x+y\rfloor\big)\,dx\,dy+\int_1^{\sqrt2}\!\int_0^{y}f(x,y)\,dx\,dy+\int_{\sqrt2}^{2}\!\int_0^{\sqrt{4-y^2}}f(x,y)\,dx\,dy$$ (단, $\lfloor x\rfloor$는 $x$보다 크지 않은 최대 정수이다.)`,a:R`$\dfrac{\pi}{4}-\dfrac34$`,h:R`$f$ 부분의 합집합은 $1\le r\le 2,\ \frac\pi4\le\theta\le\frac\pi2$ → $\frac\pi8-\frac14$. 첫 영역에서 $\lfloor x+y\rfloor=1$ → 그 넓이 $\frac12-\frac\pi8$ 를 뺌`},
+ {id:'7',u:'이중적분',y:'2024',q:R`좌표평면의 영역 $$D(t)=\{(x,y)\mid x\ge0,\ y\ge0,\ x^2+y^2\le1,\ x+y\ge t\}\quad(0\le t\le1)$$ 과 함수 $f(x,y)=\sqrt{|8x^2+8y^2-1|}$에 대하여 $g(t)=\displaystyle\iint_{D(t)}f(x,y)\,dx\,dy$라 하자. $g(0)$과 $g'\!\left(\frac12\right)$의 값을 풀이 과정과 함께 쓰시오.`,a:R`$g(0)=\dfrac{(1+7\sqrt7)\pi}{48},\quad g'\!\left(\tfrac12\right)=-\dfrac14$`,h:R`$g(0)=\frac\pi2\int_0^1 r\sqrt{|8r^2-1|}\,dr$. $g'(t)=-\int_0^t f(x,t-x)\,dx$, $t=\frac12$에서 $f=|4x-1|$`},
+ {id:'8',u:'이중적분',y:'2019',q:R`좌표평면에서 자연수 $n$에 대하여 영역 $D_n$이 $D_n=\{(x,y)\in\mathbb R^2\mid (x-y)^2+x^2\le n\}$일 때, 다음 극한값을 구하시오. $$\lim_{n\to\infty}\iint_{D_n} e^{-\lfloor (x-y)^2+x^2\rfloor}\,dx\,dy$$ (단, $\lfloor x\rfloor$는 $x$보다 크지 않은 최대 정수이다.)`,a:R`$\dfrac{\pi e}{e-1}$`,h:R`$u=x,\ v=x-y$ ($|J|=1$) → 고리 $k\le r^2<k+1$의 넓이는 $\pi$: $\sum_{k\ge0}\pi e^{-k}$`},
+ {id:'9',u:'이중적분',y:'2022',q:R`실수 $t$에 대하여 $$g(t)=\frac1\pi\iint_D (x^2+y^2+1)^t\,dx\,dy$$ 라 할 때, $g(-2)$와 $\displaystyle\lim_{t\to0} g(t)^{\frac1t}$의 값을 순서대로 쓰시오. (단, $D=\{(x,y)\in\mathbb R^2: x^2+y^2\le1\}$이다.)`,a:R`$\dfrac12,\quad \dfrac4e$`,h:R`$g(t)=\int_1^2 u^t\,du$. 극한은 $\exp\!\big(g'(0)\big)=\exp\!\int_1^2\ln u\,du=e^{2\ln2-1}$`},
+ {id:'10',u:'그린정리',y:'2009',q:R`좌표평면에서 원 $x^2+y^2=4$ 위를 반시계방향으로 한 바퀴 도는 곡선을 $C$라 할 때, 선적분 $$\int_C (3+yx^2)\,dx+(2-xy^2)\,dy$$ 의 값을 구하시오.`,a:R`$-8\pi$`,h:R`$Q_x-P_y=-(x^2+y^2)$ → $-\int_0^{2\pi}\!\int_0^2 r^3\,dr\,d\theta$`},
+ {id:'11',u:'그린정리',y:'2015',q:R`반시계 방향의 단순닫힌곡선(simple closed curve) $C: x^2+y^2=4$가 주어졌을 때, $$\int_C \big(e^{\sin x}-4x^2y\big)\,dx+\big(e^{\cos y}+4xy^2\big)\,dy$$ 의 값을 구하시오.`,a:R`$32\pi$`,h:R`$Q_x-P_y=4(x^2+y^2)$ → $4\int_0^{2\pi}\!\int_0^2 r^3\,dr\,d\theta$`},
+ {id:'12',u:'그린정리',y:'2020',fig:FIG18,q:R`좌표평면에서 곡선 $y^3=x^2$과 직선 $y=1$로 둘러싸인 부분을 $D$라 하고 영역 $D$의 경계(boundary)를 시계반대방향으로 한 바퀴 도는 곡선을 $C$라 하자. 영역 $D$의 넓이와 선적분 $\displaystyle\int_C -y\,dx+x\,dy$의 값을 각각 구하시오.`,a:R`넓이 $\dfrac45$, 선적분 $\dfrac85$`,h:R`넓이 $=2\int_0^1(1-x^{2/3})dx$. 그린정리로 선적분 $=2\times$넓이`},
+ {id:'13',u:'그린정리',y:'2016',fig:FIG19,q:R`그림과 같이 좌표평면에서 곡선 $C$는 점 $(-2,0)$에서 시작하여 점 $(0,-2)$와 점 $(2,0)$을 지나 점 $(0,2)$까지 선분으로 연결한 경로이다. $$\int_C (3+ye^x)\,dx+e^x\,dy$$ 의 값을 구하시오.`,a:R`$8$`,h:R`보존장: 퍼텐셜 $\varphi=3x+ye^x$ → $\varphi(0,2)-\varphi(-2,0)$`},
+ {id:'14',u:'그린정리',y:'2025',q:R`좌표평면의 영역 $D$를 $$D=\{(x,y)\in\mathbb R^2\mid -1\le xy\le 1,\ a\le x\le a+1\}\quad(\text{단, } a\text{는 양수})$$ 이라 하고, 이 영역의 경계를 시계반대방향으로 한 바퀴 도는 곡선을 $C$라고 하자. 영역 $D$의 넓이가 $2\ln2$일 때, $a$의 값과 선적분 $$\int_C (2x-y)\,dx+(2x-y)\,dy$$ 의 값을 순서대로 구하시오.`,a:R`$a=1$, 선적분 $6\ln2$`,h:R`넓이 $=\int_a^{a+1}\frac2x dx=2\ln\frac{a+1}{a}$. $Q_x-P_y=3$ → $3\times 2\ln2$`},
+ {id:'15',u:'그린정리',y:'2026',q:R`함수 $f:\mathbb R^2\to\mathbb R$을 $f(x,y)=x^4+y^4-xy^2$이라 하자. $t\ne0$인 상수 $t$에 대하여 직선 $y=tx$와 등위곡선(level curve) $f(x,y)=0$의 원점 이외의 교점을 구하시오. 또한 영역 $$\{(x,y)\in\mathbb R^2\mid f(x,y)\le0,\ y\ge0\}$$ 의 넓이를 풀이 과정과 함께 쓰시오.<div class="box">※ 다음은 필요하면 사용할 수 있다. $\displaystyle\int_0^\infty\frac{dt}{1+t^4}=\frac{\sqrt2\,\pi}{4}$</div>`,a:R`교점 $\left(\dfrac{t^2}{1+t^4},\ \dfrac{t^3}{1+t^4}\right)$, 넓이 $\dfrac{\sqrt2\,\pi}{32}$`,h:R`$t$를 매개변수로($0<t<\infty$) 넓이 $=\frac12\oint x\,dy-y\,dx=\frac12\int_0^\infty x^2\,dt=\frac12\int_0^\infty\frac{t^4}{(1+t^4)^2}dt$, 부분적분하면 $\frac14\int_0^\infty\frac{dt}{1+t^4}$`},
+ {id:'16',u:'삼중적분',y:'2023',q:R`실수 $a$에 대하여 좌표평면의 영역 $D(a)$를 $D(a)=\{(x,y)\mid x^2+y^2\le(1+a)^2\}$이라 할 때 중적분 $\displaystyle\iint_{D(a)}(x^2+y^2)\,dA$를 구하시오. 또한 좌표공간의 영역 $\Omega$를 $$\Omega=\{(x,y,z)\mid x^2+y^2\le(1+z)^2,\ 0\le z\le 1\}$$ 이라 할 때, 삼중적분 $$\iiint_\Omega z(x^2+y^2)\,dV$$ 의 값을 구하시오.`,a:R`$\dfrac{\pi(1+a)^4}{2},\quad \dfrac{43\pi}{20}$`,h:R`단면 적분 이용: $\int_0^1 z\cdot\frac{\pi(1+z)^4}{2}dz$, $w=1+z$로 치환`},
+ {id:'17',u:'삼중적분',y:'2010',q:R`3차원 공간 $\mathbb R^3$에서 영역 $$D=\left\{(x,y,z)\in\mathbb R^3\ \middle|\ x^2+y^2+\frac{z^2}{4}\le1\right\}$$ 일 때, $\displaystyle\iiint_D z^2\,dx\,dy\,dz$의 값을 구하시오.`,a:R`$\dfrac{32\pi}{15}$`,h:R`높이 $z$의 단면 넓이 $\pi\left(1-\frac{z^2}{4}\right)$ → $\int_{-2}^{2}\pi z^2\left(1-\frac{z^2}{4}\right)dz$`},
+ {id:'18',u:'기타',y:'2015',q:R`매개변수방정식 $$x=4t-t^2,\quad y=t^2+1\quad(0\le t\le1)$$ 로 주어진 곡선 $y=f(x)$가 있다. 이 곡선 위의 두 점 $(0,f(0)),\ (3,f(3))$을 연결하는 직선의 기울기와 곡선 위의 점 $(c,f(c))$에서의 접선의 기울기가 같게 되는 값 $c$를 구간 $(0,3)$에서 구하시오.`,a:R`$c=\dfrac74$`,h:R`두 점은 $t=0,1$, 기울기 $\frac13$. $\frac{dy}{dx}=\frac{t}{2-t}=\frac13$ → $t=\frac12$`},
+ {id:'20',u:'기타',y:'2017',q:R`좌표평면의 영역 $$D=\{(x,y)\in\mathbb R^2\mid 0\le x\le4,\ 0\le y\le4,\ x+y\le4\}$$ 에서 함수 $f(x,y)=4x-2xy+y^2$의 최댓값과 최솟값의 합을 구하시오.`,a:R`$16$ (최댓값 16, 최솟값 0)`,h:R`임계점 $(2,2)$는 경계 위, $f=4$. 변 $x+y=4$: $3x^2-12x+16$. 꼭짓점 $(4,0),(0,4)$에서 16, 원점에서 0`},
+ {id:'21',u:'기타',y:'2019',q:R`다음과 같이 정의된 함수 $f:\mathbb R^2\to\mathbb R$가 $(0,0)$에서 연속이 되도록 하는 자연수 $n$의 최솟값을 구하시오. $$f(x,y)=\begin{cases}\dfrac{x^ny^n}{x^{30}+y^{30}}, & (x,y)\ne(0,0)\\[4pt] 0, & (x,y)=(0,0)\end{cases}$$`,a:R`$16$`,h:R`$n=15$이면 $y=x$ 위에서 $\frac12$. $n\ge16$이면 분자 $\le r^{2n}$, 분모 $\ge c\,r^{30}$`}
+];
+P.forEach((p,i)=>p.n=i+1);
+const UNITS=['이중적분','그린정리','삼중적분','기타'];
+const KEY='imyong-calc-v1';
+let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){S={}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const st=id=>S[id]||(S[id]={m:'',t:'',open:false});
+let filter='전체';
+
+const curvePts=()=>{let d='';for(let i=0;i<=40;i++){const x=-1+i/20,y=Math.pow(Math.abs(x),2/3);d+=(i?'L':'M')+(150+x*110).toFixed(1)+','+(170-y*110).toFixed(1)}return d};
+const ARW='<defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>';
+const FIGS={
+ fig18:`<svg viewBox="0 0 300 200" style="color:var(--ink)">${ARW}<line x1="20" y1="170" x2="285" y2="170" stroke="currentColor" marker-end="url(#ah)"/><line x1="150" y1="195" x2="150" y2="15" stroke="currentColor" marker-end="url(#ah)"/><line x1="25" y1="60" x2="275" y2="60" stroke="currentColor" stroke-dasharray="4 4" opacity=".5"/><path d="${curvePts()}" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="260" y1="60" x2="40" y2="60" stroke="currentColor" stroke-width="1.6"/><path d="M215,${170-Math.pow(65/110,2/3)*110} l1,-1" stroke="currentColor" marker-end="url(#ah)"/><path d="M85,${170-Math.pow(65/110,2/3)*110} l1,1" stroke="currentColor" marker-end="url(#ah)"/><path d="M160,60 l-2,0" stroke="currentColor" marker-end="url(#ah)"/><text x="138" y="188">O</text><text x="276" y="188">x</text><text x="136" y="24">y</text><text x="264" y="54">y=1</text></svg>`,
+ fig19:`<svg viewBox="0 0 220 200" style="color:var(--ink)">${ARW}<line x1="15" y1="100" x2="205" y2="100" stroke="currentColor" marker-end="url(#ah)"/><line x1="110" y1="190" x2="110" y2="10" stroke="currentColor" marker-end="url(#ah)"/><path d="M50,100L110,160L170,100L110,40" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M80,130 l1,1" stroke="currentColor" marker-end="url(#ah)"/><path d="M140,130 l1,-1" stroke="currentColor" marker-end="url(#ah)"/><path d="M140,70 l-1,-1" stroke="currentColor" marker-end="url(#ah)"/><text x="34" y="118">−2</text><text x="174" y="118">2</text><text x="116" y="178">−2</text><text x="116" y="44">2</text><text x="146" y="62">C</text><text x="96" y="116">O</text><text x="198" y="118">x</text><text x="98" y="20">y</text></svg>`
+};
+
+const chips=['전체',...UNITS,'안 푼 문제','틀린 문제'];
+const $f=document.getElementById('filters'),$l=document.getElementById('list');
+const drawChips=()=>{$f.innerHTML=chips.map(c=>`<button class="chip" type="button" data-f="${c}" aria-pressed="${c===filter}">${c}</button>`).join('')+`<button class="chip ghost" type="button" id="rand">무작위 한 문제</button>`};
+const pass=p=>filter==='전체'||p.u===filter||(filter==='안 푼 문제'&&!st(p.id).m)||(filter==='틀린 문제'&&st(p.id).m==='x');
+const card=p=>{const s=st(p.id);return `<article class="sheet" id="q${p.n}" data-id="${p.id}">
+ ${s.m?`<div class="mark ${s.m==='o'?'o':''}" aria-hidden="true">${s.m==='o'?'○':'✗'}</div>`:''}
+ <div class="unit">${p.u}</div>
+ <div class="q"><div class="no">${p.n}.</div>
+  <div class="body">${p.q} <span class="yr">[${p.y}]</span>${p.fig?`<div class="fig">${FIGS[p.fig]}</div>`:''}</div>
+  <div class="work">
+   <textarea id="t-${p.id}" data-id="${p.id}" placeholder="풀이·답 적기">${(s.t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea>
+   <div class="acts">
+    <button class="btn show" type="button" data-act="open">${s.open?'정답 숨기기':'정답 보기'}</button>
+    <button class="btn mo" type="button" data-act="o" aria-pressed="${s.m==='o'}">맞음</button>
+    <button class="btn mx" type="button" data-act="x" aria-pressed="${s.m==='x'}">틀림</button>
+   </div>
+   ${s.open?`<div class="ans"><div class="a"><b>정답</b> ${p.a}</div><div class="h">핵심: ${p.h}</div></div>`:''}
+  </div></div></article>`};
+const tex=el=>{if(window.renderMathInElement)renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false})};
+const drawScore=()=>{const o=P.filter(p=>st(p.id).m==='o').length,x=P.filter(p=>st(p.id).m==='x').length,n=P.length;
+ document.getElementById('score').innerHTML=`<div class="o"><b>${o}</b><span>맞음</span></div><div class="r"><b>${x}</b><span>틀림</span></div><div><b>${n-o-x}</b><span>남음</span></div>`;
+ document.getElementById('bar').innerHTML=`<i style="width:${o/n*100}%;background:var(--ok)"></i><i style="width:${x/n*100}%;background:var(--red)"></i>`};
+const draw=()=>{const L=P.filter(pass);$l.innerHTML=L.length?L.map(card).join(''):`<p class="empty">${filter==='틀린 문제'?'틀린 문제가 없습니다.':'모두 채점했습니다.'}</p>`;tex($l);drawScore();drawChips()};
+const redrawOne=p=>{const el=document.querySelector(`[data-id="${p.id}"].sheet`);if(!el)return;const t=document.createElement('div');t.innerHTML=card(p);const nw=t.firstElementChild;el.replaceWith(nw);tex(nw);drawScore()};
+
+$f.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='rand'){const pool=P.filter(p=>st(p.id).m!=='o');const p=(pool.length?pool:P)[Math.floor(Math.random()*(pool.length||P.length))];filter='전체';draw();document.getElementById('q'+p.n).scrollIntoView({behavior:'smooth',block:'start'});return}
+ filter=b.dataset.f;draw();window.scrollTo({top:document.getElementById('filters').offsetTop,behavior:'smooth'})});
+$l.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(!b)return;const id=b.closest('.sheet').dataset.id,p=P.find(q=>q.id===id),s=st(id),a=b.dataset.act;
+ if(a==='open')s.open=!s.open;else{s.m=s.m===a?'':a;s.open=true}
+ save();redrawOne(p)});
+$l.addEventListener('input',e=>{if(e.target.matches('textarea')){st(e.target.dataset.id).t=e.target.value;save()}});
+const dlg=document.getElementById('dlg');
+document.getElementById('reset').onclick=()=>{dlg.showModal?dlg.showModal():null};
+document.getElementById('no').onclick=()=>dlg.close();
+document.getElementById('yes').onclick=()=>{S={};save();dlg.close();draw()};
+draw();
+}
+</script>
+</body>
+</html>
