@@ -56,6 +56,7 @@ def note_list(pn):
     r=_nl0(pn)
     if _DROPOPEN and pn==last: r=[n for n in r if not n['head'].startswith('생각열기')]
     return r
+exec(open('/tmp/claude-0/s/770877730003/scratchpad/s2/record.py').read())
 header(f'{roman} {idx}. {subtitle(first)}', f'22개정 미래엔 중학교 수학1 · 지도서 {a}~{last}쪽', notes=panel_rect(first), hand='유의점 먼저 확인!')
 MEMOS={('Ⅱ.',3):{126:[('pen','덧셈 원리 발견 발문 (15개정 단권화)'),
     ('nr','T: 부호가 항상 음수가 나오는 걸까요?  S: 왼쪽, 오른쪽 중 더 많이 간 쪽의 부호를 따를 것 같아요.'),
@@ -81,5 +82,7 @@ if roman=='Ⅰ.':
     HANDS[:]=_json.load(open('/tmp/claude-0/s/770877730003/scratchpad/s2/hand_'+{1:'unit1',2:'sec2',3:'sec3'}[idx]+'.json'))
 if _emit0 is _emit_anc: plan_all([p for p in range(a,last+1) if _plan_ok(p)])
 for pn in range(a, last+1): emit_page(pn)
-out.save(dst, garbage=4, deflate=True)
+_ukey=('I' if roman=='Ⅰ.' else 'II' if roman=='Ⅱ.' else roman.strip('.'))+f'-{idx}'
+_fin=finalize(dst, _ukey, _os.environ.get('PREVIEW'))
+out=_fin
 print(dst.split('/')[-1], len(out),'pages', 'last', state['col'], round(state['y']))

@@ -1,3 +1,5 @@
+import contextlib
+def GROUP(*a): return contextlib.nullcontext()
 # anchored layout: each 지도서 note is placed beside the textbook spot it explains
 MK='➊➋➌➍➎➏➐➑➒➓'
 KEYS=[('생각열기','open'),('생각이크는','think'),('신나는놀이','play'),('함께하기','together'),('창의적탐구','explore'),('수학이야기','story')]
@@ -181,6 +183,7 @@ def emit_anchor(pn):
         _row0(pn, b['clip'], notes=[], marks=b['marks'], pad=0)
         for y,h,p in pos:
             if p.get('hand'):
+              with GROUP('hand', p['text']):
                 for li,line in enumerate(hand_lines(p['text'], p['size'], W)):
                     text(state['page'], x0+NX+2, y0+y+p['size']*0.95+li*p['size']*1.05, line, size=p['size'], color=C[p['color']])
                 continue

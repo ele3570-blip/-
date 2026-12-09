@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>단권화 배치 편집기</title>
+<meta name="claude:search" content="지도서 단권화 PDF의 쪽 배치를 손으로 고치는 편집 화면. 교과서 조각, 지도서 설명 박스, 손글씨 메모, 제목을 모눈 종이 위에서 끌어 옮기고 크기를 바꾸고 지운 뒤, 바뀐 배치를 복사해 PDF를 다시 만들 때 쓴다. 문서 레이아웃 편집기, 드래그 앤 드롭 페이지 배치 도구.">
+<style>
+/* VOICE: a quiet workbench — the pages are the point, the chrome stays out of the way
+   IDEA: a sheet of grid paper on a desk, with cut-out pieces you slide around
+   PICTURE: the actual 2-column pages at full width, pieces draggable
+   COLOUR and TYPE: desk grey ground, white grid paper, the 단권화 title blue as the one accent; Noto Sans KR
+   LAYOUT: slim toolbar on top (unit tabs, zoom, actions), pages stacked below */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaee,#1b1d22);--ink:light-dark(#1c1f26,#e8e9ec);--mut:light-dark(#5d6470,#a3a9b4);--bar:light-dark(#ffffffee,#24272eee);--line:light-dark(#d3d6dc,#3a3e47);--acc:#1a7aff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:20;background:var(--bar);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:8px max(2vw,10px);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font-size:16px;margin:0 8px 0 0;font-weight:700}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:light-dark(#fff,#2d3038);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.tabs button.dirty::after{content:" •"}
+button.main{background:var(--acc);color:#fff;border-color:var(--acc)}
+.sp{flex:1}
+#hint{color:var(--mut);font-size:13px;padding:6px max(2vw,10px)}
+#pages{display:flex;flex-direction:column;align-items:center;gap:22px;padding:12px 8px 80px}
+.pg{position:relative;background:#fff;box-shadow:0 2px 10px #0003;transform-origin:top left;
+ background-image:linear-gradient(#e0e0e6 .4px,transparent .4px),linear-gradient(90deg,#e0e0e6 .4px,transparent .4px);background-size:14px 14px}
+.pg::after{content:"";position:absolute;left:306px;top:0;bottom:0;border-left:.8px solid #333;pointer-events:none}
+.pgw{position:relative}
+.pgn{position:absolute;left:-2px;top:-20px;font-size:12px;color:var(--mut)}
+.el{position:absolute;cursor:grab;touch-action:none;user-select:none}
+.el img{width:100%;height:100%;display:block;pointer-events:none}
+.el:hover{outline:1px dashed #1a7aff88}
+.el.sel{outline:2px solid var(--acc);z-index:5}
+.el.moved{box-shadow:0 0 0 1px #ff8a0088}
+.hd{display:none;position:absolute;right:-6px;bottom:-6px;width:12px;height:12px;background:var(--acc);border:2px solid #fff;border-radius:3px;cursor:nwse-resize}
+.el.sel .hd{display:block}
+.guide{position:absolute;top:0;bottom:0;border-left:1px dashed #ff2d7a;pointer-events:none;display:none}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--bar);color:var(--ink);width:min(640px,94vw)}
+textarea{width:100%;height:220px;font:12px/1.4 ui-monospace,monospace}
+@media(max-width:600px){h1{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>단권화 배치 편집기</h1>
+  <div class="tabs" id="tabs"></div>
+  <span class="sp"></span>
+  <label>크기 <select id="zoom"><option value="0.8">80%</option><option value="1" selected>100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <button id="undo" title="Ctrl+Z">되돌리기</button>
+  <button id="del">지우기</button>
+  <button id="addp">쪽 추가</button>
+  <button id="reset">이 단원 처음대로</button>
+  <button id="copy" class="main">바뀐 배치 복사</button>
+</header>
+<div id="hint">조각을 끌어 옮기세요. 다른 쪽 위에 놓으면 그 쪽으로 갑니다. 파란 모서리를 끌면 비율을 유지한 채 크기가 바뀝니다. 선택 후 Delete 키로 지우고, 방향키로 1pt씩(Shift는 5pt) 움직입니다. 다 고치면 "바뀐 배치 복사"를 눌러 채팅에 붙여 넣어 주세요.</div>
+<div id="pages"></div>
+<dialog id="dlg"><p id="dmsg">아래 내용을 복사해서 채팅에 붙여 넣어 주세요.</p><textarea id="out" readonly></textarea><p><button id="dclose">닫기</button></p></dialog>
+<script>
+{
+const PW=612,PH=792,COLX=[8,301,311,604];
+let DATA=[],IMG={},cur=0,zoom=1,sel=null,hist=[];
+const $=s=>document.querySelector(s);
+const key=()=>DATA[cur].key;
+let ST={};
+try{ST=JSON.parse(localStorage.getItem('dkw-layout')||'{}')}catch(e){ST={}}
+const save=()=>{try{localStorage.setItem('dkw-layout',JSON.stringify(ST))}catch(e){}};
+const st=k=>ST[k]||(ST[k]={pages:0,items:{}});
+function view(u){ // current positions for unit u
+  const s=st(u.key),pages=Math.max(u.pages,s.pages||0);
+  const els=u.els.map(e=>{const o=s.items[e.id];return Object.assign({},e,o||{},{del:!!(o&&o.del),moved:!!o})});
+  let mp=pages;for(const e of els)if(!e.del)mp=Math.max(mp,e.p+1);
+  return {pages:mp,els};
+}
+function tabs(){
+  $('#tabs').innerHTML=DATA.map((u,i)=>`<button data-i="${i}" aria-pressed="${i===cur}" class="${Object.keys(st(u.key).items).length?'dirty':''}">${esc(u.title)}</button>`).join('');
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+  tabs();
+  const u=DATA[cur],v=view(u);
+  if(!IMG[u.key]){$('#pages').innerHTML='<p style="color:var(--mut)">이 단원 조각을 불러오는 중…</p>';
+    const k=u.key;fetch('img-'+k+'.json').then(r=>r.json()).then(m=>{IMG[k]=m;if(DATA[cur].key===k)render()}).catch(()=>{$('#pages').innerHTML='<p>조각을 불러오지 못했습니다. 새로고침해 주세요.</p>'});return}
+  const im=IMG[u.key];
+  let h='';
+  for(let p=0;p<v.pages;p++){
+    h+=`<div class="pgw" style="width:${PW*zoom}px;height:${PH*zoom}px"><span class="pgn">${p+1}쪽</span><div class="pg" data-p="${p}" style="width:${PW}px;height:${PH}px;transform:scale(${zoom})"><div class="guide"></div>`;
+    for(const e of v.els){ if(e.del||e.p!==p)continue;
+      h+=`<div class="el${e.moved?' moved':''}${sel===e.id?' sel':''}" data-id="${esc(e.id)}" style="left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px"><img src="${esc(im[e.img]||'')}" alt=""><span class="hd"></span></div>`;
+    }
+    h+='</div></div>';
+  }
+  $('#pages').innerHTML=h;
+}
+function setItem(id,o){const s=st(key());hist.push([key(),id,s.items[id]?JSON.parse(JSON.stringify(s.items[id])):undefined,s.pages]);s.items[id]=o;save()}
+function elOf(id){return view(DATA[cur]).els.find(e=>e.id===id)}
+// dragging
+let drag=null;
+$('#pages').addEventListener('pointerdown',ev=>{
+  const el=ev.target.closest('.el');if(!el){sel=null;document.querySelectorAll('.el.sel').forEach(x=>x.classList.remove('sel'));return}
+  ev.preventDefault();const id=el.dataset.id;sel=id;
+  document.querySelectorAll('.el.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');
+  const e=elOf(id),resize=ev.target.classList.contains('hd');
+  drag={id,el,resize,sx:ev.clientX,sy:ev.clientY,e0:{...e},nx:e.x,ny:e.y,nw:e.w,nh:e.h,np:e.p};
+  el.setPointerCapture(ev.pointerId);
+});
+$('#pages').addEventListener('pointermove',ev=>{
+  if(!drag)return;const dx=(ev.clientX-drag.sx)/zoom,dy=(ev.clientY-drag.sy)/zoom,e=drag.e0;
+  if(drag.resize){const s=Math.max(0.2,(e.w+dx)/e.w);drag.nw=e.w*s;drag.nh=e.h*s;drag.el.style.width=drag.nw+'px';drag.el.style.height=drag.nh+'px';return}
+  let x=e.x+dx,y=e.y+dy,g=null;
+  for(const c of COLX){if(Math.abs(x-c)<4){x=c;g=c}else if(Math.abs(x+e.w-c)<4){x=c-e.w;g=c}}
+  drag.nx=x;drag.ny=y;drag.el.style.left=x+'px';drag.el.style.top=y+'px';
+  const gd=drag.el.parentElement.querySelector('.guide');if(gd){gd.style.display=g==null?'none':'block';if(g!=null)gd.style.left=g+'px'}
+});
+$('#pages').addEventListener('pointerup',ev=>{
+  if(!drag)return;const d=drag;drag=null;
+  document.querySelectorAll('.guide').forEach(g=>g.style.display='none');
+  let p=d.e0.p,x=d.nx,y=d.ny;
+  if(!d.resize){ // which page is under the pointer?
+    for(const pg of document.querySelectorAll('.pg')){const r=pg.getBoundingClientRect();
+      if(ev.clientY>=r.top&&ev.clientY<=r.bottom&&ev.clientX>=r.left-40&&ev.clientX<=r.right+40){const np=+pg.dataset.p;
+        if(np!==p){const r0=document.querySelector(`.pg[data-p="${p}"]`).getBoundingClientRect();y=y+(r0.top-r.top)/zoom;x=x+(r0.left-r.left)/zoom;p=np}break}}
+  }
+  if(Math.abs(x-d.e0.x)<0.3&&Math.abs(y-d.e0.y)<0.3&&p===d.e0.p&&Math.abs(d.nw-d.e0.w)<0.3)return;
+  setItem(d.id,{p,x:+x.toFixed(2),y:+y.toFixed(2),w:+d.nw.toFixed(2),h:+d.nh.toFixed(2)});render();
+});
+function delSel(){if(!sel)return;setItem(sel,{del:1});sel=null;render()}
+document.addEventListener('keydown',ev=>{
+  if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'){ev.preventDefault();undo();return}
+  if(!sel)return;
+  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();delSel();return}
+  const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key];if(!m)return;
+  ev.preventDefault();const e=elOf(sel),k=ev.shiftKey?5:1;
+  setItem(sel,{p:e.p,x:+(e.x+m[0]*k).toFixed(2),y:+(e.y+m[1]*k).toFixed(2),w:e.w,h:e.h});render();
+});
+function undo(){const h=hist.pop();if(!h)return;const [k,id,prev,pages]=h,s=st(k);if(prev===undefined)delete s.items[id];else s.items[id]=prev;s.pages=pages;save();cur=DATA.findIndex(u=>u.key===k);render()}
+$('#undo').onclick=undo;$('#del').onclick=delSel;
+$('#addp').onclick=()=>{const s=st(key());hist.push([key(),'__pages__',undefined,s.pages]);s.pages=view(DATA[cur]).pages+1;save();render();window.scrollTo(0,document.body.scrollHeight)};
+$('#reset').onclick=()=>{const s=st(key());if(!Object.keys(s.items).length&&!s.pages)return;ST[key()]={pages:0,items:{}};hist=hist.filter(h=>h[0]!==key());save();render()};
+$('#tabs').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;cur=+b.dataset.i;sel=null;render();window.scrollTo(0,0);try{localStorage.setItem('dkw-tab',cur)}catch(e){}};
+$('#zoom').onchange=ev=>{zoom=+ev.target.value;render()};
+$('#copy').onclick=async()=>{
+  const outj={};
+  for(const u of DATA){const s=st(u.key),v=view(u);const items={};
+    for(const e of u.els){const o=s.items[e.id];if(!o)continue;items[e.id]=o.del?{del:1}:{p:o.p,x:+(o.x+1).toFixed(2),y:+(o.y+1).toFixed(2),w:+(o.w-2).toFixed(2),h:+(o.h-2).toFixed(2)}}
+    if(Object.keys(items).length||s.pages)outj[u.key]={pages:v.pages,items};}
+  const txt='배치수정 '+JSON.stringify(outj);
+  $('#out').value=Object.keys(outj).length?txt:'아직 바뀐 조각이 없습니다.';
+  try{await navigator.clipboard.writeText(txt);$('#dmsg').textContent='복사했습니다. 채팅에 붙여 넣어 주세요. (복사가 안 되면 아래 내용을 직접 복사하세요.)'}catch(e){$('#dmsg').textContent='아래 내용을 직접 복사해서 채팅에 붙여 넣어 주세요.'}
+  $('#dlg').showModal();
+};
+$('#dclose').onclick=()=>$('#dlg').close();
+$('#pages').innerHTML='<p style="color:var(--mut)">불러오는 중…</p>';
+fetch('data.json').then(r=>r.json()).then(d=>{DATA=d;try{const t=+localStorage.getItem('dkw-tab');if(t>=0&&t<d.length)cur=t}catch(e){}render()}).catch(()=>{$('#pages').innerHTML='<p>배치 정보를 불러오지 못했습니다. 새로고침해 주세요.</p>'});
+}
+</script>
+</body>
+</html>
