@@ -10,6 +10,7 @@ NW = COLW - NX
 C = dict(blue=(0.36,0.78,0.91), purple=(0.69,0.36,0.94), orange=(0.97,0.64,0.29), yellow=(0.96,0.88,0.18),
          pink=(0.95,0.5,0.75), green=(0.55,0.82,0.42), red=(0.88,0.15,0.15), hl=(0.45,0.85,0.95), hlp=(0.85,0.55,1), title=(0.1,0.48,1))
 out = pymupdf.open()
+NMAX = 0.7
 C['chg']=(0.9,0.2,0.2)
 state = dict(page=None, col=0, y=0)
 def fonts(pg):
@@ -67,7 +68,7 @@ def green(label='수업실연 메모', h=36):
 
 def place_note(pg, x, y, n, maxw):
     pno, clip, col = n['src'][0], pymupdf.Rect(n['src'][1]), n['color']
-    s = min(maxw / clip.width, n.get('maxs', 0.7))
+    s = min(maxw / clip.width, n.get('maxs', NMAX))
     w, h = clip.width*s, clip.height*s
     r = pymupdf.Rect(x+2, y+2, x+2+w, y+2+h)
     pg.show_pdf_page(r, SRC, pno-1, clip=clip)
@@ -78,7 +79,7 @@ def row(pno, clip, notes=(), marks=(), below=(), pad=6):
     clip = pymupdf.Rect(clip); s = TW/clip.width
     th = clip.height*s
     # estimate notes height
-    def nh(n, mw): c = pymupdf.Rect(n['src'][1]); return c.height*min(mw/c.width, n.get('maxs',0.7)) + 6
+    def nh(n, mw): c = pymupdf.Rect(n['src'][1]); return c.height*min(mw/c.width, n.get('maxs',NMAX)) + 6
     rh = max(th, sum(nh(n, NW) for n in notes))
     rh_s = rh + sum((m[3] if len(m)>3 else 11)*1.1*len(m[1].split('\n'))+3 for m in marks if m[0]=='side')
     ensure(rh_s + pad)
@@ -112,7 +113,7 @@ def row(pno, clip, notes=(), marks=(), below=(), pad=6):
         ny += size*1.05*len(m[1].split('\n')) + 3
     state['y'] = max(y0 + rh, ny) + pad
     for n in below:
-        c = pymupdf.Rect(n['src'][1]); w = COLW-4; h = c.height*min(w/c.width, n.get('maxs',0.7))
+        c = pymupdf.Rect(n['src'][1]); w = COLW-4; h = c.height*min(w/c.width, n.get('maxs',NMAX))
         ensure(h+8); pg = state['page']
         r = place_note(pg, colx(), state['y'], n, w); state['y'] = r.y1 + 5
 
