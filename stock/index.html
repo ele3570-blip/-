@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숨은 시세</title>
+<style>
+  :root { --bg: #f4f5f7; --card: #ffffff; --line: #e3e6eb; --ink: #1f2937; --muted: #6b7280; --accent: #2563eb;
+          --up: #dc2626; --down: #2563eb; --hidden: #4b5563; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; background: var(--bg); color: var(--ink); }
+  button { background: #fff; color: var(--ink); border: 1px solid #d1d5db; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button:hover:not(:disabled) { background: #f3f4f6; border-color: #9ca3af; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  button.primary:hover:not(:disabled) { background: #1d4ed8; }
+  button.buy { color: var(--up); border-color: #fca5a5; }
+  button.sell { color: var(--down); border-color: #93c5fd; }
+  .muted { color: var(--muted); }
+  .up { color: var(--up); } .down { color: var(--down); }
+
+  #topbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 16px;
+            background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 1px 3px rgba(15,23,42,.05); font-size: 14px; }
+  #topbar h1 { font-size: 18px; margin: 0; letter-spacing: -.02em; }
+  #topbar .stat b { font-size: 16px; font-variant-numeric: tabular-nums; }
+  #topbar .spacer { flex: 1; }
+  .dots { letter-spacing: 2px; color: #f59e0b; }
+
+  #layout { display: grid; grid-template-columns: 1fr 280px; gap: 14px; padding: 14px; max-width: 1400px; margin: 0 auto; }
+  #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-content: start; }
+  #side { display: flex; flex-direction: column; gap: 12px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .panel h3 { margin: 0 0 8px; font-size: 12px; color: var(--muted); font-weight: 700; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .card.is-hidden { background: repeating-linear-gradient(135deg, #fff, #fff 10px, #f3f4f6 10px, #f3f4f6 20px); }
+  .card .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .card .name { font-weight: 700; font-size: 15px; }
+  .card .price { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .card .chg { font-size: 12px; margin-left: 6px; font-weight: 600; }
+  .card canvas { width: 100%; height: 56px; display: block; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; font-size: 12px; text-align: center; }
+  .stats div { background: #f7f8fa; border-radius: 6px; padding: 4px 2px; }
+  .stats b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .trade { display: flex; gap: 6px; }
+  .trade input { width: 64px; min-width: 0; flex: 1; padding: 6px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; text-align: right; }
+  .rule { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 8px; font-size: 13px; line-height: 1.5; }
+  .rule .badge { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .blank { display: inline-block; width: 2.6em; height: .9em; margin: 0 2px; vertical-align: -1px; border-radius: 3px; background: #cbd5e1; }
+  .memo { width: 100%; resize: vertical; min-height: 34px; border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; font-size: 12px; }
+  .acts { display: flex; gap: 6px; }
+  .acts button { flex: 1; font-size: 12px; padding: 5px 6px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 4px 2px; border-bottom: 1px solid #f1f2f4; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.me td { font-weight: 700; color: var(--accent); }
+  #log { list-style: none; margin: 0; padding: 0; font-size: 12px; max-height: 260px; overflow-y: auto; }
+  #log li { padding: 3px 0; border-bottom: 1px solid #f1f2f4; }
+
+  .overlay { position: fixed; inset: 0; z-index: 10; background: rgba(15,23,42,.45); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 24px 12px; }
+  .overlay[hidden] { display: none; }
+  .dialog { background: #fff; border-radius: 14px; padding: 22px; max-width: 720px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+  .dialog h2 { margin: 0 0 6px; font-size: 24px; }
+  .dialog ul { padding-left: 18px; line-height: 1.6; font-size: 14px; }
+  .dialog .btns { display: flex; gap: 8px; margin-top: 14px; }
+  .rule-row { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-size: 13px; }
+  .rule-row .memo-view { color: var(--muted); margin-top: 3px; }
+
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111827; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+
+  @media (max-width: 860px) {
+    #layout { grid-template-columns: 1fr; padding: 10px; }
+    #cards { grid-template-columns: 1fr; }
+    #topbar { padding: 8px 10px; gap: 4px 12px; }
+  }
+</style>
+</head>
+<body>
+<header id="topbar">
+  <h1>숨은 시세</h1>
+  <span class="stat"><b id="round">1 / 20</b> 라운드</span>
+  <span class="stat muted" id="reveal"></span>
+  <span class="stat">현금 <b id="cash">-</b></span>
+  <span class="stat">자산 <b id="asset">-</b></span>
+  <span class="stat">힌트 <span class="dots" id="hints"></span></span>
+  <span class="stat" id="secret"></span>
+  <span class="spacer"></span>
+  <button id="endRound" class="primary">라운드 마침</button>
+</header>
+
+<main id="layout">
+  <section id="cards" aria-label="종목"></section>
+  <aside id="side">
+    <div class="panel"><h3>순위</h3><table id="ranking"></table></div>
+    <div class="panel"><h3>기록</h3><ul id="log"></ul></div>
+    <div class="panel muted" style="font-size:12px">
+      <button id="howto" style="width:100%">규칙 다시 보기</button>
+    </div>
+  </aside>
+</main>
+
+<div class="overlay" id="start">
+  <div class="dialog">
+    <h2>숨은 시세</h2>
+    <p class="muted">종목마다 숨겨진 가격 규칙이 있습니다. 규칙을 알아내고, 봇 7명보다 많은 자산으로 20라운드를 마치세요.</p>
+    <ul>
+      <li>현금 100,000원으로 시작합니다. 7개 종목은 모두 10,000원에서 시작합니다.</li>
+      <li>라운드마다 원하는 만큼 사고판 뒤 <b>라운드 마침</b>을 누르세요. 봇들이 같은 가격으로 매매하고, 숨은 규칙에 따라 새 가격이 정해집니다.</li>
+      <li>규칙은 <b>1·6·11·16라운드</b>에 한 단계씩 공개됩니다(종류 → 조건 → 숫자 → 전부).</li>
+      <li>규칙은 매수량, 매도량, 보유 총량, 다른 종목, 순위 등에 반응합니다. 내 매매가 가격을 움직일 수도 있습니다.</li>
+      <li><b>힌트 토큰 3개</b>: 한 종목의 다음 공개 조각을 미리 보거나 10,000원으로 바꿉니다(15라운드까지).</li>
+      <li><b>시크릿 1회</b>: 한 종목을 다음 2라운드 동안 가립니다. 그동안 다른 사람의 자산도 가려집니다. 봇도 시크릿을 씁니다.</li>
+      <li>종목 카드의 메모 칸에 추측을 적어 두면, 판이 끝난 뒤 실제 규칙과 비교해 볼 수 있습니다.</li>
+    </ul>
+    <p class="muted" id="best"></p>
+    <div class="btns">
+      <button id="newGame" class="primary">새 게임</button>
+      <button id="continueGame" hidden>이어 하기</button>
+      <button id="closeHow" hidden>닫기</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="result" hidden>
+  <div class="dialog" id="resultBody"></div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

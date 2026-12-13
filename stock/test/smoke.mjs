@@ -1,0 +1,52 @@
+// 화면 스모크 테스트: node stock/test/smoke.mjs
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const url = 'file://' + path.resolve(here, '../index.html');
+const shots = process.env.SHOTS; // 스크린샷 폴더(선택)
+let failed = 0;
+const check = (cond, msg) => { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) failed++; };
+
+const browser = await chromium.launch();
+try {
+  // 데스크톱: 한 판 끝까지
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(url);
+  await page.click('#newGame');
+  await page.fill('.card[data-i="0"] input.qty', '1');
+  await page.click('.card[data-i="0"] button.buy');
+  check((await page.textContent('#cash')).includes('90,000'), '1주 사면 현금 90,000원');
+  if (shots) await page.screenshot({ path: path.join(shots, 'desktop.png') });
+  await page.click('#endRound');
+  check((await page.textContent('#round')).includes('2'), '라운드 마침 → 2라운드');
+  // 새로고침 후 이어 하기
+  await page.reload();
+  check(await page.isVisible('#continueGame'), '저장된 판이 있으면 이어 하기 버튼');
+  await page.click('#continueGame');
+  check((await page.textContent('#round')).includes('2'), '이어 하기 → 2라운드 유지');
+  for (let k = 0; k < 19; k++) await page.click('#endRound');
+  check(await page.isVisible('#result'), '20라운드 뒤 결과 화면');
+  check((await page.locator('#result .rule-row').count()) === 7, '결과에 규칙 7개');
+  check(!(await page.textContent('#result')).includes('▢'), '결과 규칙은 전부 공개');
+  if (shots) await page.screenshot({ path: path.join(shots, 'result.png'), fullPage: true });
+  check(errors.length === 0, '콘솔 오류 없음 ' + errors.join(' | '));
+
+  // 모바일 폭
+  const m = await browser.newPage({ viewport: { width: 375, height: 800 } });
+  await m.goto(url);
+  await m.click('#newGame');
+  const sw = await m.evaluate(() => document.documentElement.scrollWidth);
+  check(sw <= 375, '375px 폭에서 가로 스크롤 없음 (' + sw + ')');
+  if (shots) await m.screenshot({ path: path.join(shots, 'mobile.png'), fullPage: true });
+} finally {
+  await browser.close();
+}
+console.log(failed ? `${failed}개 실패` : '모두 통과');
+process.exit(failed ? 1 : 0);

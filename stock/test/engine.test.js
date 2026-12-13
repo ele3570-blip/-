@@ -95,6 +95,7 @@ test('ruleText stages and stageFor', () => {
     assert.ok(t0.includes('▢'));
     const t3 = HM.ruleText(s, i, 3);
     assert.ok(!t3.includes('▢'), t3);
+    assert.ok(!t3.includes(' ,'), t3);
   }
   const at = r => { s.round = r; return HM.stageFor(s, 0); };
   assert.equal(at(1), 0); assert.equal(at(5), 0); assert.equal(at(6), 1);

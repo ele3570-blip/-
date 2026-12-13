@@ -201,7 +201,7 @@
   function stageFor(s, stock) { return Math.min(3, Math.max(globalStage(s), s.extraStage[stock])); }
   function ruleText(s, stock, stage) {
     const r = s.rules[stock], K = RULE_KINDS[r.kind];
-    return '[' + K.hint + '] ' + K.tokens(r.params).map(tk => (tk.s <= stage ? tk.t : '▢')).join(' ');
+    return '[' + K.hint + '] ' + K.tokens(r.params).map(tk => (tk.s <= stage ? tk.t : '▢')).join(' ').replace(/ ,/g, ',');
   }
 
   // ---------- 시크릿 ----------
