@@ -7,6 +7,7 @@
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const blanks = t => t.replace(/▢/g, '<span class="blank" title="아직 공개되지 않음"></span>');
   let s = null;
+  let qtyVals = {}, resultShown = false;
 
   function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
   function save() { if (s && !s.over) localStorage.setItem(SAVE, JSON.stringify(s)); }
@@ -30,9 +31,10 @@
   $('newGame').onclick = () => {
     s = HM.newGame((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
     s.log.push('1라운드 시작 · 규칙 종류가 공개되었습니다');
+    qtyVals = {}; resultShown = false;
     $('start').hidden = true; $('result').hidden = true; save(); render();
   };
-  $('continueGame').onclick = () => { s = load(SAVE); $('start').hidden = true; render(); };
+  $('continueGame').onclick = () => { s = load(SAVE); qtyVals = {}; resultShown = false; $('start').hidden = true; render(); };
   $('closeHow').onclick = () => { $('start').hidden = true; };
   $('howto').onclick = () => showStart(true);
   $('endRound').onclick = () => { if (s) act(HM.endRound(s)); };
@@ -58,7 +60,7 @@
     $('ranking').innerHTML = v.ranking.map(r =>
       `<tr class="${r.human ? 'me' : ''}"><td>${r.rank}</td><td>${esc(r.name)}</td><td class="num">${fmt(r.asset)}</td></tr>`).join('');
     $('log').innerHTML = v.log.slice().reverse().map(t => `<li>${esc(t)}</li>`).join('');
-    if (v.over) showResult();
+    if (v.over && !resultShown) { resultShown = true; showResult(); }
   }
 
   function cardHtml(st, i, v) {
@@ -81,7 +83,7 @@
         <div><span class="muted">내 보유</span><b>${st.mine}</b></div>
       </div>
       <div class="trade">
-        <input class="qty" type="number" min="1" step="1" value="1" inputmode="numeric" aria-label="${esc(st.name)} 수량">
+        <input class="qty" type="number" min="1" step="1" value="${qtyVals[i] || 1}" inputmode="numeric" aria-label="${esc(st.name)} 수량">
         <button class="max" ${maxQ > 0 ? '' : 'disabled'} data-max="${maxQ}">최대</button>
         <button class="buy" ${v.over ? 'disabled' : ''}>사기</button>
         <button class="sell" ${v.over || st.mine === 0 ? 'disabled' : ''}>팔기</button>
@@ -118,7 +120,7 @@
     const btn = e.target.closest('button'); if (!btn || !s) return;
     const card = btn.closest('.card'), i = Number(card.dataset.i);
     const qty = Number(card.querySelector('.qty').value);
-    if (btn.classList.contains('max')) { card.querySelector('.qty').value = btn.dataset.max; return; }
+    if (btn.classList.contains('max')) { card.querySelector('.qty').value = qtyVals[i] = btn.dataset.max; return; }
     if (btn.classList.contains('buy')) act(HM.buy(s, 0, i, qty));
     else if (btn.classList.contains('sell')) act(HM.sell(s, 0, i, qty));
     else if (btn.classList.contains('hint')) {
@@ -132,6 +134,7 @@
     }
   });
   $('cards').addEventListener('input', e => {
+    if (e.target.classList.contains('qty')) { qtyVals[Number(e.target.closest('.card').dataset.i)] = e.target.value; return; }
     if (!e.target.classList.contains('memo') || !s) return;
     s.memo[Number(e.target.closest('.card').dataset.i)] = e.target.value.slice(0, 300);
     save();
@@ -157,6 +160,10 @@
     $('look').onclick = () => { $('result').hidden = true; };
   }
 
-  window.addEventListener('resize', () => render());
+  // 창 크기가 바뀌면 그래프만 다시 그린다(입력 중인 수량·메모를 지우지 않도록).
+  window.addEventListener('resize', () => {
+    if (!s) return;
+    HM.view(s).stocks.forEach((st, i) => drawSpark(document.querySelector(`.card[data-i="${i}"] canvas`), st.history));
+  });
   showStart(false);
 })();

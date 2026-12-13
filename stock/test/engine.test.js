@@ -40,7 +40,7 @@ test('invalid orders are rejected and leave state unchanged', () => {
 
 function ctx(over) {
   return Object.assign({ stock: 0, price: 10000, buys: Array(7).fill(0), sells: Array(7).fill(0),
-    holdBefore: 0, holdAfter: 0, prevDir: Array(7).fill(0), round: 1, leaderPid: 0,
+    holdBefore: 0, holdAfter: 0, prevDir: Array(7).fill(0), round: 1, leaders: [0],
     players: HM.newGame(1).players }, over);
 }
 
@@ -61,8 +61,8 @@ test('rule effects', () => {
   assert.deepEqual(K.sellPressure.effect({ U: 900, D: 400 }, ctx({ buys: [1, 0, 0, 0, 0, 0, 0], sells: [2, 0, 0, 0, 0, 0, 0] })), { won: 900 });
   assert.deepEqual(K.volume.effect({ T: 10, p: 6, q: 3 }, ctx({ buys: [4, 0, 0, 0, 0, 0, 0], sells: [6, 0, 0, 0, 0, 0, 0] })), { pct: 6 });
   assert.deepEqual(K.mood.effect({ p: 6, q: 3 }, ctx({ prevDir: [1, 1, 1, -1, 0, 0, 0], stock: 6 })), { pct: 6 });
-  assert.deepEqual(K.leader.effect({ p: 7, q: 5 }, ctx({ players, leaderPid: 1 })), { pct: -7 });
-  assert.deepEqual(K.leader.effect({ p: 7, q: 5 }, ctx({ players, leaderPid: 3 })), { pct: 5 });
+  assert.deepEqual(K.leader.effect({ p: 7, q: 5 }, ctx({ players, leaders: [1] })), { pct: -7 });
+  assert.deepEqual(K.leader.effect({ p: 7, q: 5 }, ctx({ players, leaders: [3] })), { pct: 5 });
   assert.equal(Object.keys(K).length, 12);
 });
 
@@ -100,4 +100,12 @@ test('ruleText stages and stageFor', () => {
   const at = r => { s.round = r; return HM.stageFor(s, 0); };
   assert.equal(at(1), 0); assert.equal(at(5), 0); assert.equal(at(6), 1);
   assert.equal(at(11), 2); assert.equal(at(16), 3); assert.equal(at(20), 3);
+});
+
+test('leader rule: any player tied for 1st counts', () => {
+  const s = HM.newGame(21);
+  s.rules[4] = { kind: 'leader', params: { p: 10, q: 5 } };
+  s.players[2].shares[4] = 1; s.players[2].cash -= 10000; // still 100,000 asset, tied 1st with everyone
+  HM.settle(s);
+  assert.equal(s.prices[4], 9000);
 });

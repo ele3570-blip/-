@@ -110,7 +110,7 @@
       hint: '순위와 관련',
       make: s => ({ p: ri(s, 5, 12), q: ri(s, 3, 8) }),
       tokens: p => [T('정산 직전', 1), T('자산 1위가 이 종목을 1주라도 가지고 있으면', 2), T(pct(-p.p), 3), T(', 아니면', 1), T(pct(p.q), 3)],
-      effect: (p, c) => ({ pct: c.players[c.leaderPid].shares[c.stock] > 0 ? -p.p : p.q }),
+      effect: (p, c) => ({ pct: c.leaders.some(pid => c.players[pid].shares[c.stock] > 0) ? -p.p : p.q }),
     },
     monopoly: {
       hint: '보유자 분포와 관련',
@@ -177,10 +177,10 @@
 
   // ---------- 정산 ----------
   function priceChanges(s) {
-    const hold = holdings(s), leaderPid = ranking(s)[0].pid;
+    const hold = holdings(s), leaders = ranking(s).filter(r => r.rank === 1).map(r => r.pid);
     return s.rules.map((r, i) => {
       const c = { stock: i, price: s.prices[i], buys: s.buys, sells: s.sells, holdBefore: s.lastHold[i], holdAfter: hold[i],
-        prevDir: s.prevDir, round: s.round, leaderPid, players: s.players };
+        prevDir: s.prevDir, round: s.round, leaders, players: s.players };
       const e = RULE_KINDS[r.kind].effect(r.params, c);
       const next = 'pct' in e ? round10(s.prices[i] * (1 + e.pct / 100)) : round10(s.prices[i] + e.won);
       return Math.max(CFG.minPrice, next);

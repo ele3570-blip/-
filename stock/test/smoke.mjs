@@ -24,6 +24,14 @@ try {
   await page.click('.card[data-i="0"] button.buy');
   check((await page.textContent('#cash')).includes('90,000'), '1주 사면 현금 90,000원');
   if (shots) await page.screenshot({ path: path.join(shots, 'desktop.png') });
+  await page.fill('.card[data-i="1"] input.qty', '5');
+  await page.fill('.card[data-i="0"] input.qty', '1');
+  await page.click('.card[data-i="0"] button.buy');
+  check((await page.inputValue('.card[data-i="1"] input.qty')) === '5', '다른 종목 매매 후에도 입력한 수량 유지');
+  await page.fill('.card[data-i="2"] input.qty', '7');
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.waitForTimeout(100);
+  check((await page.inputValue('.card[data-i="2"] input.qty')) === '7', '창 크기가 바뀌어도 입력한 수량 유지');
   await page.click('#endRound');
   check((await page.textContent('#round')).includes('2'), '라운드 마침 → 2라운드');
   // 새로고침 후 이어 하기
@@ -35,7 +43,12 @@ try {
   check(await page.isVisible('#result'), '20라운드 뒤 결과 화면');
   check((await page.locator('#result .rule-row').count()) === 7, '결과에 규칙 7개');
   check(!(await page.textContent('#result')).includes('▢'), '결과 규칙은 전부 공개');
+  check((await page.textContent('#result')).includes('최고 기록'), '첫 판은 최고 기록 표시');
   if (shots) await page.screenshot({ path: path.join(shots, 'result.png'), fullPage: true });
+  await page.click('#look');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForTimeout(100);
+  check(!(await page.isVisible('#result')), '판 다시 보기 후 창 크기를 바꿔도 결과 화면이 다시 뜨지 않음');
   check(errors.length === 0, '콘솔 오류 없음 ' + errors.join(' | '));
 
   // 모바일 폭
