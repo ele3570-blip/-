@@ -5,7 +5,8 @@
   const $ = id => document.getElementById(id);
   const fmt = v => (v == null ? '?' : v.toLocaleString('ko-KR') + '원');
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const blanks = t => t.replace(/▢/g, '<span class="blank" title="아직 공개되지 않음"></span>');
+  // 가려진 단어: 글자 수만큼의 칸
+  const blanks = t => t.replace(/▢+/g, m => `<span class="blank" title="아직 공개되지 않음 (${m.length}글자)">${'<i></i>'.repeat(m.length)}</span>`);
   let s = null;
   let qtyVals = {}, resultShown = false;
 

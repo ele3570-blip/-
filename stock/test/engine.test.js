@@ -91,7 +91,6 @@ test('ruleText stages and stageFor', () => {
   const s = HM.newGame(5);
   for (let i = 0; i < 7; i++) {
     const t0 = HM.ruleText(s, i, 0);
-    assert.ok(!/\d/.test(t0), t0);
     assert.ok(t0.includes('▢'));
     const t3 = HM.ruleText(s, i, 3);
     assert.ok(!t3.includes('▢'), t3);
@@ -108,4 +107,36 @@ test('leader rule: any player tied for 1st counts', () => {
   s.players[2].shares[4] = 1; s.players[2].cash -= 10000; // still 100,000 asset, tied 1st with everyone
   HM.settle(s);
   assert.equal(s.prices[4], 9000);
+});
+
+// 규칙 문장에서 [힌트] 뒤의 단어들
+const words = t => t.replace(/^\[[^\]]*\] /, '').split(' ');
+const shown = t => words(t).filter(w => !w.includes('▢') && /[^,.()→:]/.test(w));
+
+test('word-level reveal: blanks keep word length, 1-2 words shown at start, key words last', () => {
+  for (const seed of [5, 6, 7, 8]) {
+    const s = HM.newGame(seed);
+    assert.deepEqual(HM.newGame(seed).reveal, s.reveal);
+    for (let i = 0; i < 7; i++) {
+      const full = words(HM.ruleText(s, i, 3));
+      const st = [0, 1, 2, 3].map(k => words(HM.ruleText(s, i, k)));
+      // 같은 자리, 같은 길이
+      for (const w of st) {
+        assert.equal(w.length, full.length);
+        w.forEach((x, j) => { if (x.includes('▢')) assert.equal([...x].length, [...full[j]].length, x + ' vs ' + full[j]); });
+      }
+      const n0 = shown(HM.ruleText(s, i, 0)).length;
+      assert.ok(n0 >= 1 && n0 <= 2, `stage0 shows ${n0}: ${HM.ruleText(s, i, 0)}`);
+      // 단계가 오를수록 더 보이고, 한 번 보인 단어는 계속 보임
+      for (let k = 0; k < 3; k++) {
+        st[k].forEach((x, j) => { if (!x.includes('▢')) assert.equal(st[k + 1][j], x); });
+        assert.ok(shown(HM.ruleText(s, i, k + 1)).length > shown(HM.ruleText(s, i, k)).length, `stage ${k + 1} adds words`);
+      }
+      // 핵심 대상(조건 숫자·참조 종목)은 마지막 단계 전까지 가려짐
+      const K = HM.RULE_KINDS[s.rules[i].kind];
+      const keyWords = K.tokens(s.rules[i].params).filter(tk => tk.s === 2).flatMap(tk => tk.t.split(' '));
+      const t2 = HM.ruleText(s, i, 2);
+      for (const kw of keyWords) if (/[^,.()→:]/.test(kw)) assert.ok(!words(t2).includes(kw) || full.filter(w => w === kw).length > 1, `key word "${kw}" visible early: ${t2}`);
+    }
+  }
 });

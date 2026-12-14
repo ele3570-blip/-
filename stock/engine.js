@@ -40,7 +40,7 @@
     holdInverse: {
       hint: '보유량과 관련',
       make: s => ({ D: ri(s, 100, 300, 50) }),
-      tokens: p => [T('보유 총량이', 1), T('1주 늘 때마다', 1), T(won(-p.D), 3), T(', 1주 줄 때마다', 1), T(won(p.D), 3)],
+      tokens: p => [T('보유 총량이', 1), T('1주', 2), T('늘 때마다', 1), T(won(-p.D) + ',', 3), T('1주', 2), T('줄 때마다', 1), T(won(p.D), 3)],
       effect: (p, c) => ({ won: -(c.holdAfter - c.holdBefore) * p.D }),
     },
     holdBand: {
@@ -137,6 +137,7 @@
     BOTS.forEach((b, k) => s.players.push(mk(k + 1, b[0], false, styles[k])));
     const kinds = shuffle(s, Object.keys(RULE_KINDS)).slice(0, N);
     s.rules = kinds.map((kind, i) => ({ kind, params: RULE_KINDS[kind].make(s, i) }));
+    s.reveal = buildReveal(s);
     return s;
   }
 
@@ -199,9 +200,29 @@
   // ---------- 규칙 공개 ----------
   function globalStage(s) { let st = 0; CFG.revealRounds.forEach((r, k) => { if (s.round >= r) st = k; }); return st; }
   function stageFor(s, stock) { return Math.min(3, Math.max(globalStage(s), s.extraStage[stock])); }
+  // 규칙 문장을 단어로 나눈다. 단독 쉼표는 앞 단어에 붙인다. key = 조건 숫자·참조 종목(tokens의 s=2).
+  function ruleWords(r) {
+    const out = [];
+    RULE_KINDS[r.kind].tokens(r.params).forEach(tk => tk.t.split(' ').filter(Boolean).forEach(w => {
+      if (w === ',' && out.length) out[out.length - 1].w += ',';
+      else out.push({ w, key: tk.s === 2 });
+    }));
+    return out;
+  }
+  // 단어마다 공개 단계(0~3): 시작에 1~2개, 나머지 일반 단어는 1·2단계에 나눠서, 핵심 단어는 3단계에.
+  function buildReveal(s) {
+    return s.rules.map(r => {
+      const ws = ruleWords(r), stage = ws.map(w => (w.key ? 3 : 2));
+      const plain = shuffle(s, ws.map((w, j) => j).filter(j => !ws[j].key));
+      const k0 = Math.min(plain.length, ri(s, 1, 2)), rest = plain.length - k0, k1 = Math.ceil(rest / 2);
+      plain.forEach((j, n) => { stage[j] = n < k0 ? 0 : n < k0 + k1 ? 1 : 2; });
+      return stage;
+    });
+  }
   function ruleText(s, stock, stage) {
-    const r = s.rules[stock], K = RULE_KINDS[r.kind];
-    return '[' + K.hint + '] ' + K.tokens(r.params).map(tk => (tk.s <= stage ? tk.t : '▢')).join(' ').replace(/ ,/g, ',');
+    if (!s.reveal) s.reveal = buildReveal(s); // 이전 버전 저장 파일
+    const r = s.rules[stock], st = s.reveal[stock];
+    return '[' + RULE_KINDS[r.kind].hint + '] ' + ruleWords(r).map((w, j) => (st[j] <= stage ? w.w : '▢'.repeat([...w.w].length))).join(' ');
   }
 
   // ---------- 시크릿 ----------
