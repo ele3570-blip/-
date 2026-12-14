@@ -32,6 +32,15 @@ try {
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.waitForTimeout(100);
   check((await page.inputValue('.card[data-i="2"] input.qty')) === '7', '창 크기가 바뀌어도 입력한 수량 유지');
+  await page.click('.card[data-i="3"] button.hint');
+  await page.click('#askBtns button[data-k="1"]');
+  check((await page.textContent('#cash')).includes('90,000'), '힌트 → 10,000원 교환 (80,000 + 10,000)');
+  await page.click('.card[data-i="3"] button.hint');
+  await page.click('#askBtns button[data-k="0"]');
+  check((await page.textContent('.card[data-i="3"] .badge')).includes('1/3'), '힌트 → 규칙 미리 보기');
+  await page.click('.card[data-i="4"] button.secret');
+  await page.click('#askBtns button[data-k="0"]');
+  check((await page.textContent('#secret')).includes('사용함'), '시크릿 확인창 → 사용');
   await page.click('#endRound');
   check((await page.textContent('#round')).includes('2'), '라운드 마침 → 2라운드');
   // 새로고침 후 이어 하기

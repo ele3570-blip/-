@@ -10,7 +10,24 @@
   let qtyVals = {}, resultShown = false;
 
   function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
-  function save() { if (s && !s.over) localStorage.setItem(SAVE, JSON.stringify(s)); }
+  function store(key, val) { try { if (val == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 저장 불가 환경 */ } }
+  function save() { if (s && !s.over) store(SAVE, s); }
+
+  // 페이지 안 선택창 (브라우저 기본 prompt/confirm 대신). 고른 버튼 번호, 취소면 null.
+  function ask(text, options) {
+    return new Promise(resolve => {
+      $('askText').textContent = text;
+      $('askBtns').innerHTML = options.map((o, k) =>
+        `<button data-k="${k}" class="${o.primary ? 'primary' : ''}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}</button>`).join('') +
+        '<button data-k="cancel">취소</button>';
+      $('ask').hidden = false;
+      $('askBtns').onclick = e => {
+        const b = e.target.closest('button'); if (!b) return;
+        $('ask').hidden = true;
+        resolve(b.dataset.k === 'cancel' ? null : Number(b.dataset.k));
+      };
+    });
+  }
 
   let toastTimer;
   function toast(msg) {
@@ -34,7 +51,11 @@
     qtyVals = {}; resultShown = false;
     $('start').hidden = true; $('result').hidden = true; save(); render();
   };
-  $('continueGame').onclick = () => { s = load(SAVE); qtyVals = {}; resultShown = false; $('start').hidden = true; render(); };
+  $('continueGame').onclick = () => {
+    s = load(SAVE); qtyVals = {}; resultShown = false;
+    try { HM.view(s); } catch (e) { store(SAVE, null); toast('저장된 판을 읽을 수 없어 새 게임을 시작합니다'); $('newGame').onclick(); return; }
+    $('start').hidden = true; render();
+  };
   $('closeHow').onclick = () => { $('start').hidden = true; };
   $('howto').onclick = () => showStart(true);
   $('endRound').onclick = () => { if (s) act(HM.endRound(s)); };
@@ -91,7 +112,7 @@
       <div class="rule"><div class="badge">숨은 규칙 · 공개 ${st.stage}/3</div>${blanks(esc(st.rule))}</div>
       <textarea class="memo" rows="1" placeholder="내 추측 메모">${esc(st.memo)}</textarea>
       <div class="acts">
-        <button class="hint" ${v.me.canHint && st.stage < 3 ? '' : 'disabled'}>힌트로 미리 보기</button>
+        <button class="hint" ${v.me.canHint ? '' : 'disabled'}>힌트 쓰기</button>
         <button class="secret" ${v.over || v.me.secretUsed ? 'disabled' : ''}>시크릿</button>
       </div>
     </article>`;
@@ -124,13 +145,18 @@
     if (btn.classList.contains('buy')) act(HM.buy(s, 0, i, qty));
     else if (btn.classList.contains('sell')) act(HM.sell(s, 0, i, qty));
     else if (btn.classList.contains('hint')) {
-      const choice = prompt(`${HM.COMPANIES[i]} — 힌트 토큰 1개를 어떻게 쓸까요?\n1: 이 종목의 다음 규칙 조각 미리 보기\n2: 10,000원으로 바꾸기`, '1');
-      if (choice === '1') act(HM.useHint(s, i));
-      else if (choice === '2') act(HM.cashHint(s));
+      const full = HM.stageFor(s, i) >= 3;
+      ask(`${HM.COMPANIES[i]} — 힌트 토큰 1개를 어떻게 쓸까요? (남은 토큰 ${s.players[0].hints}개)`, [
+        { label: full ? '규칙이 이미 전부 공개됨' : '다음 규칙 조각 미리 보기', primary: !full, disabled: full },
+        { label: '10,000원으로 바꾸기' },
+      ]).then(k => { if (k === 0) act(HM.useHint(s, i)); else if (k === 1) act(HM.cashHint(s)); });
     } else if (btn.classList.contains('secret')) {
-      if (confirm(`${HM.COMPANIES[i]}에 시크릿을 쓸까요?\n다음 2라운드 동안 이 종목의 가격·매매량·보유량과 다른 사람의 자산이 가려집니다. 한 판에 한 번만 쓸 수 있습니다.`)) {
-        if (act(HM.useSecret(s, 0, i))) toast('시크릿을 걸었습니다. 다음 라운드부터 가려집니다.');
-      }
+      const left = HM.CFG.rounds - s.round;
+      const late = left < HM.CFG.secretLen ? `\n\n주의: 남은 라운드가 ${left}개뿐이라 ${left === 0 ? '효과가 없습니다' : '1라운드만 가려집니다'}.` : '';
+      ask(`${HM.COMPANIES[i]}에 시크릿을 쓸까요?\n다음 2라운드 동안 이 종목의 가격·매매량·보유량과 다른 사람의 자산이 가려집니다. 한 판에 한 번만 쓸 수 있습니다.${late}`,
+        [{ label: '시크릿 쓰기', primary: true }]).then(k => {
+        if (k === 0 && act(HM.useSecret(s, 0, i))) toast('시크릿을 걸었습니다. 다음 라운드부터 가려집니다.');
+      });
     }
   });
   $('cards').addEventListener('input', e => {
@@ -145,8 +171,8 @@
     const r = HM.finalReport(s), me = r.ranking.find(x => x.human);
     const best = load(BEST);
     const isBest = !best || me.rank < best.rank || (me.rank === best.rank && me.asset > best.asset);
-    if (isBest) localStorage.setItem(BEST, JSON.stringify({ rank: me.rank, asset: me.asset, date: new Date().toLocaleDateString('ko-KR') }));
-    localStorage.removeItem(SAVE);
+    if (isBest) store(BEST, { rank: me.rank, asset: me.asset, date: new Date().toLocaleDateString('ko-KR') });
+    store(SAVE, null);
     $('resultBody').innerHTML = `
       <h2>${me.rank === 1 ? '우승!' : me.rank + '위'}</h2>
       <p class="muted">최종 자산 ${fmt(me.asset)}${isBest ? ' · <b>최고 기록</b>' : ''}</p>
