@@ -140,3 +140,17 @@ test('word-level reveal: blanks keep word length, 1-2 words shown at start, key 
     }
   }
 });
+
+test('volume/holding thresholds scale with players × cash ÷ price ÷ stocks (≈11 shares now)', () => {
+  assert.ok(Math.abs(HM.stockCapacity(HM.newGame(1)) - 8 * 10 / 7) < 1e-9);
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = HM.newGame(seed);
+    for (const r of s.rules) {
+      if (r.kind === 'volume') assert.ok(r.params.T >= 2 && r.params.T <= 5, 'T ' + r.params.T);
+      if (r.kind === 'holdBand') {
+        assert.ok(r.params.lo >= 2 && r.params.lo <= 7, 'lo ' + r.params.lo);
+        assert.ok(r.params.hi - r.params.lo >= 3 && r.params.hi - r.params.lo <= 10, 'width ' + (r.params.hi - r.params.lo));
+      }
+    }
+  }
+});

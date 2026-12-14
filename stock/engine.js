@@ -27,6 +27,9 @@
   }
   function otherStock(s, stock) { let x = ri(s, 0, N - 2); if (x >= stock) x++; return x; }
 
+  // 한 종목에 평균적으로 몰릴 수 있는 주식 수 = 플레이어 수 × 시작 현금 ÷ 시작가 ÷ 종목 수 (지금 8×10÷7 ≈ 11주).
+  // 보유량·거래량 규칙의 기준 숫자는 이 값에 맞춰 뽑는다.
+  function stockCapacity(s) { return (s.players.length * CFG.startCash) / CFG.startPrice / N; }
   const zeros = () => Array(N).fill(0);
   const round10 = v => Math.round(v / 10) * 10;
   const won = v => (v >= 0 ? '+' : '−') + Math.abs(v).toLocaleString('ko-KR') + '원';
@@ -45,7 +48,7 @@
     },
     holdBand: {
       hint: '보유량과 관련',
-      make: s => { const lo = ri(s, 5, 20); return { lo, hi: lo + ri(s, 10, 25), U: ri(s, 600, 1500, 100), D: ri(s, 300, 900, 100) }; },
+      make: s => { const c = stockCapacity(s), lo = ri(s, Math.max(1, Math.round(c * 0.2)), Math.max(1, Math.round(c * 0.6))); return { lo, hi: lo + ri(s, 3, 10), U: ri(s, 600, 1500, 100), D: ri(s, 300, 900, 100) }; },
       tokens: p => [T('보유 총량이', 1), T(p.lo + '~' + p.hi + '주', 2), T('이면', 1), T(won(p.U), 3), T(', 아니면', 1), T(won(-p.D), 3)],
       effect: (p, c) => ({ won: c.holdAfter >= p.lo && c.holdAfter <= p.hi ? p.U : -p.D }),
     },
@@ -85,7 +88,7 @@
     },
     volume: {
       hint: '거래량과 관련',
-      make: s => ({ T: ri(s, 10, 40, 5), p: ri(s, 5, 12), q: ri(s, 3, 8) }),
+      make: s => { const c = stockCapacity(s); return { T: ri(s, Math.max(2, Math.round(c * 0.15)), Math.max(2, Math.round(c * 0.45))), p: ri(s, 5, 12), q: ri(s, 3, 8) }; },
       tokens: p => [T('이번 라운드 매수+매도가', 1), T(p.T + '주 이상이면', 2), T(pct(p.p), 3), T(', 아니면', 1), T(pct(-p.q), 3)],
       effect: (p, c) => ({ pct: c.buys[c.stock] + c.sells[c.stock] >= p.T ? p.p : -p.q }),
     },
@@ -380,7 +383,7 @@
     };
   }
 
-  const HM = { CFG, COMPANIES, RULE_KINDS, rand, newGame, buy, sell, holdings, asset, ranking, settle, priceChanges, stageFor, ruleText,
+  const HM = { stockCapacity, CFG, COMPANIES, RULE_KINDS, rand, newGame, buy, sell, holdings, asset, ranking, settle, priceChanges, stageFor, ruleText,
     isHidden, useSecret, useHint, cashHint, botTurn, endRound, view, finalReport };
   if (typeof module !== 'undefined' && module.exports) module.exports = HM; else root.HM = HM;
 })(this);
