@@ -37,7 +37,8 @@
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .card.is-hidden { background: repeating-linear-gradient(135deg, #fff, #fff 10px, #f3f4f6 10px, #f3f4f6 20px); }
   .card .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .card .name { font-weight: 700; font-size: 15px; }
+  .card .name { font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .card .head > span:last-child { text-align: right; }
   .card .price { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .card .chg { font-size: 12px; margin-left: 6px; font-weight: 600; }
   .card canvas { width: 100%; height: 56px; display: block; }
@@ -73,6 +74,14 @@
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111827; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.show { opacity: 1; }
 
+  /* 넓은 화면: 두 줄 — 위 줄 종목 3개 + 순위·기록, 아래 줄 종목 4개 */
+  @media (min-width: 1200px) {
+    #layout { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; max-width: 1500px; }
+    #cards { display: contents; }
+    #side { grid-column: 4; grid-row: 1; contain: size; min-height: 0; }
+    #side .panel:nth-child(2) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    #log { flex: 1; max-height: none; }
+  }
   @media (max-width: 860px) {
     #layout { grid-template-columns: 1fr; padding: 10px; }
     #cards { grid-template-columns: 1fr; }
@@ -90,6 +99,7 @@
   <span class="stat">힌트 <span class="dots" id="hints"></span></span>
   <span class="stat" id="secret"></span>
   <span class="spacer"></span>
+  <button id="howto">게임 방법</button>
   <button id="endRound" class="primary">라운드 마침</button>
 </header>
 
@@ -98,9 +108,6 @@
   <aside id="side">
     <div class="panel"><h3>순위</h3><table id="ranking"></table></div>
     <div class="panel"><h3>기록</h3><ul id="log"></ul></div>
-    <div class="panel muted" style="font-size:12px">
-      <button id="howto" style="width:100%">규칙 다시 보기</button>
-    </div>
   </aside>
 </main>
 

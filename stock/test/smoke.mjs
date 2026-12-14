@@ -24,6 +24,12 @@ try {
   await page.click('.card[data-i="0"] button.buy');
   check((await page.textContent('#cash')).includes('90,000'), '1주 사면 현금 90,000원');
   if (shots) await page.screenshot({ path: path.join(shots, 'desktop.png') });
+  // 넓은 화면: 위 줄 종목 3개 + 순위, 아래 줄 종목 4개
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('.card'), document.getElementById('side')]
+    .map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; }));
+  const top = boxes[0].y, side = boxes[7];
+  check([1, 2].every(k => boxes[k].y === top) && side.y === top && side.x > boxes[2].x, '위 줄: 종목 3개 + 순위');
+  check([3, 4, 5, 6].every(k => boxes[k].y === boxes[3].y && boxes[k].y > top) && boxes[3].x === boxes[0].x && boxes[6].x === side.x, '아래 줄: 종목 4개');
   await page.fill('.card[data-i="1"] input.qty', '5');
   await page.fill('.card[data-i="0"] input.qty', '1');
   await page.click('.card[data-i="0"] button.buy');
