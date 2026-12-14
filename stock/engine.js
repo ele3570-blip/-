@@ -9,8 +9,8 @@
   const COMPANIES = ['노을식품', '파도해운', '별빛게임즈', '단단건설', '바람에너지', '새싹바이오', '은하통신'];
   const N = COMPANIES.length;
   const BOTS = [
-    ['AI 하람', 'momentum'], ['AI 도윤', 'contrarian'], ['AI 세아', 'random'], ['AI 루카', 'detective'],
-    ['AI 노아', 'whale'], ['AI 지호', 'cautious'], ['AI 민트', 'holder'],
+    ['AI 하람', 'momentum'], ['AI 도윤', 'contrarian'], ['AI 세아', 'analyst'], ['AI 루카', 'detective'],
+    ['AI 노아', 'whale'], ['AI 지호', 'cautious'], ['AI 민트', 'hunter'],
   ];
 
   // ---------- 난수 (상태 안에 저장되어 직렬화 가능) ----------
@@ -134,7 +134,7 @@
       players: [], rules: [], buys: zeros(), sells: zeros(), lastBuys: zeros(), lastSells: zeros(), lastHold: zeros(),
       secrets: [], pendingSecrets: [], extraStage: zeros(), memo: Array(N).fill(''), log: [],
     };
-    const mk = (id, name, human, style) => ({ id, name, human, style, cash: CFG.startCash, shares: zeros(), secretUsed: false, minAsset: CFG.startCash });
+    const mk = (id, name, human, style) => ({ id, name, human, style, cash: CFG.startCash, shares: zeros(), cost: zeros(), secretUsed: false, minAsset: CFG.startCash });
     s.players.push(Object.assign(mk(0, '나', true, null), { hints: CFG.hintTokens }));
     const styles = shuffle(s, BOTS.map(b => b[1]));
     BOTS.forEach((b, k) => s.players.push(mk(k + 1, b[0], false, styles[k])));
@@ -158,6 +158,7 @@
     const p = s.players[pid], cost = s.prices[stock] * qty;
     if (cost > p.cash) return { ok: false, error: '현금이 부족합니다' };
     p.cash -= cost; p.shares[stock] += qty; s.buys[stock] += qty;
+    (p.cost = p.cost || zeros())[stock] += cost;
     if (p.human && isHidden(s, stock)) s.blind = true;
     return { ok: true };
   }
@@ -166,6 +167,8 @@
     if (err) return { ok: false, error: err };
     const p = s.players[pid];
     if (qty > p.shares[stock]) return { ok: false, error: '보유 주식이 부족합니다' };
+    p.cost = p.cost || zeros();
+    p.cost[stock] = Math.round(p.cost[stock] * (p.shares[stock] - qty) / p.shares[stock]);
     p.cash += s.prices[stock] * qty; p.shares[stock] -= qty; s.sells[stock] += qty;
     if (p.human && isHidden(s, stock)) s.blind = true;
     return { ok: true };
@@ -180,18 +183,29 @@
   }
 
   // ---------- 정산 ----------
+  function applyEffect(price, e) {
+    return Math.max(CFG.minPrice, 'pct' in e ? round10(price * (1 + e.pct / 100)) : round10(price + e.won));
+  }
   function priceChanges(s) {
     const hold = holdings(s), leaders = ranking(s).filter(r => r.rank === 1).map(r => r.pid);
     return s.rules.map((r, i) => {
       const c = { stock: i, price: s.prices[i], buys: s.buys, sells: s.sells, holdBefore: s.lastHold[i], holdAfter: hold[i],
         prevDir: s.prevDir, round: s.round, leaders, players: s.players };
-      const e = RULE_KINDS[r.kind].effect(r.params, c);
-      const next = 'pct' in e ? round10(s.prices[i] * (1 + e.pct / 100)) : round10(s.prices[i] + e.won);
-      return Math.max(CFG.minPrice, next);
+      return applyEffect(s.prices[i], RULE_KINDS[r.kind].effect(r.params, c));
     });
   }
+  // 정산 한 번에 대한 관찰 기록(추리 봇이 규칙 후보를 걸러 내는 데 쓴다).
+  function observe(s) {
+    const hold = holdings(s), leaders = ranking(s).filter(r => r.rank === 1).map(r => r.pid);
+    return { round: s.round, prices: s.prices.slice(), buys: s.buys.slice(), sells: s.sells.slice(), holdBefore: s.lastHold.slice(), holdAfter: hold,
+      prevDir: s.prevDir.slice(), leaderHolds: COMPANIES.map((_, i) => (leaders.some(pid => s.players[pid].shares[i] > 0) ? 1 : 0)),
+      maxShare: COMPANIES.map((_, i) => Math.max(...s.players.map(p => p.shares[i]))) };
+  }
   function settle(s) {
+    const ob = observe(s);
     const next = priceChanges(s);
+    ob.next = next.slice();
+    (s.obs = s.obs || []).push(ob);
     s.prevDir = next.map((v, i) => Math.sign(v - s.prices[i]));
     s.prices = next;
     s.history.push(next.slice());
@@ -267,7 +281,9 @@
   }
 
   // ---------- 봇 ----------
+  let noBuy = []; // 이번 턴에 손절한 종목(같은 턴에 다시 사지 않음)
   function botBuy(s, pid, stock, frac) {
+    if (noBuy.includes(stock)) return;
     const p = s.players[pid], q = Math.floor((p.cash * frac) / s.prices[stock]);
     if (q > 0) buy(s, pid, stock, q);
   }
@@ -279,10 +295,79 @@
     if (rand(s) < 0.5) botBuy(s, pid, ri(s, 0, N - 1), 0.1);
     if (rand(s) < 0.3) botSell(s, pid, ri(s, 0, N - 1), 0.5);
   }
+  // ---------- 추리: 지난 기록과 맞는 규칙 후보 ----------
+  const range = (a, b, step) => { const r = []; for (let v = a; v <= b; v += step || 1) r.push(v); return r; };
+  function ruleGrid(s, stock) {
+    const c = stockCapacity(s), others = range(0, N - 1).filter(x => x !== stock), out = [];
+    const add = (kind, list) => list.forEach(params => out.push({ kind, params }));
+    const UD = (u, d) => u.flatMap(U => d.map(D => ({ U, D })));
+    add('holdInverse', range(100, 300, 50).map(D => ({ D })));
+    range(Math.max(1, Math.round(c * 0.2)), Math.max(1, Math.round(c * 0.6))).forEach(lo => range(3, 10).forEach(w =>
+      UD(range(600, 1500, 100), range(300, 900, 100)).forEach(x => out.push({ kind: 'holdBand', params: { lo, hi: lo + w, U: x.U, D: x.D } }))));
+    others.forEach(X => UD(range(500, 1500, 100), range(300, 900, 100)).forEach(x => out.push({ kind: 'buyRace', params: { X, U: x.U, D: x.D } })));
+    ['follow', 'contrary'].forEach(kind => others.forEach(X => range(5, 15).forEach(p => range(3, 8).forEach(q => out.push({ kind, params: { X, p, q } })))));
+    range(5, 12).forEach(p => range(3, 8).forEach(q => { out.push({ kind: 'mood', params: { p, q } }); out.push({ kind: 'leader', params: { p, q } }); }));
+    add('sellPressure', UD(range(500, 1500, 100), range(300, 900, 100)));
+    range(Math.max(2, Math.round(c * 0.15)), Math.max(2, Math.round(c * 0.45))).forEach(T => range(5, 12).forEach(p => range(3, 8).forEach(q => out.push({ kind: 'volume', params: { T, p, q } }))));
+    [3, 4].forEach(L => range(0, 2 ** L - 1).forEach(bits => {
+      const seq = range(0, L - 1).map(k => ((bits >> (L - 1 - k)) & 1 ? 1 : -1));
+      if (seq.includes(1) && seq.includes(-1)) UD(range(500, 1200, 100), range(400, 1000, 100)).forEach(x => out.push({ kind: 'pattern', params: { seq, U: x.U, D: x.D } }));
+    }));
+    range(8000, 12000, 500).forEach(B => UD(range(400, 1200, 100), range(400, 1200, 100)).forEach(x => out.push({ kind: 'meanRevert', params: { B, U: x.U, D: x.D } })));
+    range(5, 15).forEach(p => range(300, 900, 100).forEach(U => out.push({ kind: 'monopoly', params: { p, U } })));
+    return out;
+  }
+  // 관찰(또는 지금 상태)을 규칙 효과 계산용 ctx로. 개별 보유 정보는 '1위 보유 여부'와 '최대 보유량'만 쓴다.
+  function obsCtx(ob, stock) {
+    return { stock, price: ob.prices[stock], buys: ob.buys, sells: ob.sells, holdBefore: ob.holdBefore[stock], holdAfter: ob.holdAfter[stock],
+      prevDir: ob.prevDir, round: ob.round, leaders: [0],
+      players: [{ shares: ob.leaderHolds }, { shares: ob.maxShare }] };
+  }
+  const fits = (cand, ob, stock) => applyEffect(ob.prices[stock], RULE_KINDS[cand.kind].effect(cand.params, obsCtx(ob, stock))) === ob.next[stock];
+  const candCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  function candidates(s, stock) {
+    let c = candCache && candCache.get(s);
+    if (!c) { c = { n: 0, list: COMPANIES.map((_, i) => ruleGrid(s, i)) }; if (candCache) candCache.set(s, c); }
+    const obs = s.obs || [];
+    for (; c.n < obs.length; c.n++) c.list = c.list.map((l, i) => l.filter(cand => fits(cand, obs[c.n], i)));
+    return c.list[stock];
+  }
+  // 남은 후보들이 예측하는 다음 가격의 평균 수익률
+  function analystGains(s) {
+    const now = observe(s);
+    return COMPANIES.map((_, i) => {
+      const list = candidates(s, i);
+      if (!list.length) return 0;
+      const sample = list.length > 300 ? list.filter((_, k) => k % Math.ceil(list.length / 300) === 0) : list;
+      const avg = sample.reduce((a, cand) => a + applyEffect(s.prices[i], RULE_KINDS[cand.kind].effect(cand.params, obsCtx(now, i))), 0) / sample.length;
+      return avg / s.prices[i] - 1;
+    });
+  }
+  function tradeOnGains(s, pid, gain, frac) {
+    gain.forEach((g, i) => { if (g < -0.01) botSell(s, pid, i, 1); });
+    const best = gain.indexOf(Math.max(...gain));
+    if (gain[best] > 0.02) botBuy(s, pid, best, frac);
+  }
+
   function botTurn(s, pid) {
     const p = s.players[pid], d = s.prevDir;
     const anyMove = d.some(x => x !== 0);
+    // 손절: 평균 단가보다 15% 넘게 떨어진 종목은 정리 (고래는 버팀)
+    noBuy = [];
+    if (p.style !== 'whale' && p.cost) for (let i = 0; i < N; i++) {
+      if (p.shares[i] > 0 && s.prices[i] < (p.cost[i] / p.shares[i]) * 0.85) { botSell(s, pid, i, 1); noBuy.push(i); }
+    }
     switch (p.style) {
+      case 'analyst':
+        if (s.round >= 3) tradeOnGains(s, pid, analystGains(s), 0.4); else randomTrade(s, pid);
+        break;
+      case 'hunter': {
+        if (s.round >= 3) tradeOnGains(s, pid, analystGains(s), 0.3); else randomTrade(s, pid);
+        const me = s.players[0], myRank = ranking(s).find(r => r.pid === 0).rank;
+        const values = me.shares.map((q, i) => q * s.prices[i]), top = values.indexOf(Math.max(...values));
+        if (!p.secretUsed && s.round >= 2 && s.round <= 18 && myRank <= 2 && values[top] > 0) useSecret(s, pid, top);
+        return;
+      }
       case 'momentum':
       case 'contrarian': {
         if (!anyMove) { randomTrade(s, pid); break; }
@@ -294,7 +379,7 @@
         break;
       }
       case 'detective': {
-        if (rand(s) < Math.min(0.9, s.round / CFG.rounds)) {
+        if (rand(s) < Math.min(0.95, 0.35 + s.round / CFG.rounds)) {
           const next = priceChanges(s);
           const gain = next.map((v, i) => v / s.prices[i] - 1);
           gain.forEach((g, i) => { if (g < 0) botSell(s, pid, i, 1); });
@@ -314,11 +399,6 @@
       case 'cautious': {
         for (let i = 0; i < N; i++) if (d[i] < 0) botSell(s, pid, i, 1);
         if (p.cash > asset(s, pid) * 0.6) botBuy(s, pid, ri(s, 0, N - 1), 0.08);
-        break;
-      }
-      case 'holder': {
-        if (s.round <= 3) for (let i = 0; i < N; i++) botBuy(s, pid, i, 0.04);
-        else if (rand(s) < 0.1) botSell(s, pid, ri(s, 0, N - 1), 0.5);
         break;
       }
       default: randomTrade(s, pid);
@@ -384,6 +464,6 @@
   }
 
   const HM = { stockCapacity, CFG, COMPANIES, RULE_KINDS, rand, newGame, buy, sell, holdings, asset, ranking, settle, priceChanges, stageFor, ruleText,
-    isHidden, useSecret, useHint, cashHint, botTurn, endRound, view, finalReport };
+    candidates, isHidden, useSecret, useHint, cashHint, botTurn, endRound, view, finalReport };
   if (typeof module !== 'undefined' && module.exports) module.exports = HM; else root.HM = HM;
 })(this);
